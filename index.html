@@ -2,379 +2,699 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#0b1220">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png">
-<title>FitCheck — Analisis Gerakan Fitnes</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tracker Gerakan Fitnes</title>
 <style>
-*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{background:#0b1220;color:#e2e8f0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif}
-header{display:flex;align-items:center;gap:8px;padding:10px 12px;position:sticky;top:0;background:#0b1220;z-index:5;border-bottom:1px solid #1e293b;flex-wrap:wrap}
-.logo{font-weight:800;font-size:17px;color:#4ade80;margin-right:auto;white-space:nowrap}
-.pill{padding:7px 13px;border-radius:999px;border:1px solid #334155;background:#111c33;color:#cbd5e1;font-size:13px;font-weight:600}
-.pill.active{background:#14532d;border-color:#22c55e;color:#bbf7d0}
-#stage{position:relative;width:100%;aspect-ratio:4/3;background:#000;overflow:hidden}
-#video,#overlay{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-#overlay{pointer-events:none}
-#hint{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:12px;color:#fbbf24;text-shadow:0 1px 3px #000;padding:0 10px}
-#hud{position:absolute;top:8px;left:10px;font-size:14px;background:rgba(2,6,23,.65);padding:6px 10px;border-radius:10px;font-variant-numeric:tabular-nums}
-.badge{display:inline-block;background:#14532d;color:#86efac;padding:2px 8px;border-radius:6px;font-size:12px;margin-left:4px;font-weight:700}
-.badge.off{background:#7f1d1d;color:#fecaca}
-#panel{padding:10px 12px 4px}
-.stats{display:flex;gap:8px;margin-bottom:8px}
-.stat{flex:1;background:#111c33;border:1px solid #1e293b;border-radius:12px;padding:7px 6px;text-align:center;font-size:11px;color:#94a3b8}
-.stat b{display:block;font-size:20px;color:#4ade80;margin-top:2px}
-#spark{width:100%;height:64px;background:#0f172a;border:1px solid #1e293b;border-radius:12px;margin-bottom:8px}
-#checks{list-style:none;margin-bottom:8px}
-#checks li{padding:5px 10px;border-radius:8px;margin-bottom:4px;font-size:13px}
-#cues{font-size:13px;color:#fde68a;background:#3b2f0b;border:1px solid #a16207;padding:8px 10px;border-radius:10px;margin-bottom:8px}
-#cues:empty{display:none}
-#reps .rep-card{background:#111c33;border:1px solid #1e293b;border-radius:12px;padding:8px 10px;margin-bottom:6px}
-.rep-head{display:flex;justify-content:space-between;font-weight:700;margin-bottom:4px;font-size:14px}
-.rline{font-size:12px;padding:2px 6px;border-radius:6px;margin-top:3px}
-.scoreS{font-weight:800;border-radius:8px;padding:1px 10px}
-.ok0{background:#7f1d1d;color:#fecaca}
-.ok1{background:#78350f;color:#fde68a}
-.ok2{background:#14532d;color:#86efac}
-.controls{display:flex;gap:8px;padding:10px 12px;position:sticky;bottom:0;background:#0b1220;border-top:1px solid #1e293b;padding-bottom:max(10px, env(safe-area-inset-bottom))}
-button.big{flex:1;padding:15px;border-radius:12px;border:none;font-size:15px;font-weight:700;background:#22c55e;color:#052e16}
-button.big.stop{background:#f59e0b;color:#451a03}
-button.ghost{background:#1e293b;color:#e2e8f0;padding:15px 16px;border-radius:12px;border:none;font-size:15px}
+:root{--bg:#0b0f14;--card:#131a22;--line:#223040;--tx:#e8eef5;--mute:#8da0b3;--acc:#22d3ee}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:12px 14px 2px}
+h1{margin:0;font-size:19px}
+h1 span{color:var(--mute);font-weight:400;font-size:13px;margin-left:6px}
+main{max-width:780px;margin:0 auto;padding:8px 12px 40px}
+.stage{position:relative;background:#000;border-radius:14px;overflow:hidden;min-height:200px}
+canvas#cv{display:block;width:100%;height:auto;max-height:72vh;background:#000}
+#hint{position:absolute;left:8px;right:8px;top:8px;background:rgba(0,0,0,.68);padding:6px 10px;border-radius:8px;font-size:13px;display:none}
+#hud{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.6);padding:4px 10px;border-radius:10px;font-size:13px;display:none}
+#rec{position:absolute;right:10px;top:10px;width:12px;height:12px;border-radius:50%;background:#ef4444;display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.row+.row{margin-top:8px}
+button,select{background:#1b2633;color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px}
+button.primary{background:var(--acc);color:#04222a;border-color:var(--acc);font-weight:600}
+button:disabled{opacity:.45}
+button.on{border-color:var(--acc);color:var(--acc)}
+label.cap{color:var(--mute);font-size:12px;display:block;margin-bottom:3px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:6px 10px;border-radius:99px;border:1px solid var(--line);background:#0e151c;color:var(--mute);font-size:13px;cursor:pointer;user-select:none}
+.chip.on{color:#04222a;font-weight:600}
+#status{color:var(--mute);font-size:13px;margin-top:8px;min-height:18px}
+canvas#gr{width:100%;height:120px;display:block;background:#0e151c;border-radius:10px}
+.big{display:flex;gap:8px;text-align:center}
+.big div{flex:1;background:#0e151c;border-radius:10px;padding:8px 4px}
+.big small{display:block;color:var(--mute);font-size:11px}
+.big b{font-size:22px}
+#auxLive{margin-top:10px;font-size:13px;color:var(--mute);display:none;background:#0e151c;border-radius:10px;padding:8px 10px}
+#auxLive b{color:var(--tx)}
+.rep{border-top:1px solid var(--line);padding:9px 0;font-size:14px}
+.rep:first-child{border-top:0}
+.rep b{font-size:17px;margin-right:6px}
+.rep span{color:var(--mute)}
+.foot{color:var(--mute);font-size:12px;margin-top:14px}
+input[type=range]{width:140px}
 </style>
 </head>
 <body>
-<header>
-  <span class="logo">🏋️ FitCheck</span>
-  <button class="pill active" data-ex="squat">Squat</button>
-  <button class="pill" data-ex="curl">Curl</button>
-  <button class="pill" data-ex="press">Press</button>
-</header>
+<header><h1>Tracker Gerakan <span>dari depan, belakang, atau samping</span></h1></header>
+<main>
+  <section class="stage">
+    <canvas id="cv" width="640" height="480"></canvas>
+    <div id="hint"></div><div id="hud"></div><div id="rec"></div>
+    <video id="vid" playsinline muted style="display:none"></video>
+  </section>
 
-<div id="stage">
-  <video id="video" playsinline muted></video>
-  <canvas id="overlay"></canvas>
-  <div id="hud">∠ <b id="liveAngle">—</b>° <span class="badge off" id="state">mati</span> <span class="badge">Rep <b id="repCount">0</b></span></div>
-  <div id="hint">📐 Rekam dari <b>samping</b>, badan terlihat penuh — <span id="exHint"></span></div>
-</div>
+  <section class="card">
+    <div class="row">
+      <div><label class="cap">Gerakan</label><select id="preset"></select></div>
+      <div><label class="cap">Sumber</label>
+        <select id="src"><option value="environment">Kamera belakang</option><option value="user">Kamera depan</option><option value="file">Upload video</option></select></div>
+      <div><label class="cap">Cara ukur</label>
+        <select id="mode"><option value="3d">3D (bebas sudut kamera)</option><option value="2d">2D (kamera tegak lurus)</option></select></div>
+      <div><label class="cap">Sisi tubuh</label>
+        <select id="side"><option value="auto">Otomatis</option><option value="both">Kedua sisi</option><option value="L">Kiri</option><option value="R">Kanan</option></select></div>
+    </div>
+    <input type="file" id="file" accept="video/*" style="display:none">
+    <div class="row">
+      <button class="primary" id="go">Mulai</button>
+      <button id="pause" disabled>Jeda</button>
+      <select id="rate" title="Kecepatan video upload"><option value="1">1x</option><option value="0.5">0,5x</option><option value="0.25">0,25x</option></select>
+      <button id="recbtn">Rekam hasil</button>
+      <button id="reset">Reset</button>
+      <button id="exp" disabled>Ekspor</button>
+    </div>
+    <div id="status">Pilih gerakan, taruh kamera di depan, belakang, atau samping badan sampai kepala sampai kaki kelihatan, lalu Mulai.</div>
+  </section>
 
-<div id="panel">
-  <div class="stats">
-    <div class="stat">Rata-rata<b id="avgScore">—</b></div>
-    <div class="stat">Rep terakhir<b id="lastScore">—</b></div>
-    <div class="stat">Durasi<b id="repTime">—</b></div>
-  </div>
-  <canvas id="spark" width="600" height="64"></canvas>
-  <div id="cues"></div>
-  <ul id="checks"></ul>
-  <div id="reps"></div>
-</div>
+  <section class="card">
+    <label class="cap">Sudut yang ditampilkan (ketuk untuk nyala/mati)</label>
+    <div class="chips" id="angChips"></div>
+    <label class="cap" style="margin-top:10px">Jejak titik</label>
+    <div class="chips" id="trlChips"></div>
+    <label class="cap" style="margin-top:10px">Ukuran tambahan (paling berguna dari depan atau belakang)</label>
+    <div class="chips" id="auxChips"></div>
+    <div class="row" style="margin-top:10px">
+      <div><label class="cap">Sinyal untuk hitung rep</label><select id="sig"></select></div>
+      <div><label class="cap">Jejak</label><select id="trlLen"><option value="90">3 detik terakhir</option><option value="0">Seluruh set</option></select></div>
+      <div><label class="cap">Sensitivitas rep: <span id="ampV">20</span>°</label><input type="range" id="amp" min="8" max="60" value="20"></div>
+    </div>
+  </section>
 
-<div class="controls">
-  <button class="big" id="camBtn">▶ Mulai Kamera</button>
-  <button class="ghost" id="flipBtn">🔄</button>
-  <button class="ghost" id="resetBtn">↺</button>
-</div>
+  <section class="card">
+    <div class="big">
+      <div><small>Rep</small><b id="nRep">0</b></div>
+      <div><small id="sigName">Sudut</small><b id="sigNow">-</b></div>
+      <div><small>Jangkauan terakhir</small><b id="romLast">-</b></div>
+    </div>
+    <div id="auxLive"></div>
+    <canvas id="gr" width="720" height="240" style="margin-top:10px"></canvas>
+  </section>
 
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-<script>
-'use strict';
-const $ = id => document.getElementById(id);
-const video = $('video'), canvas = $('overlay'), ctx = canvas.getContext('2d');
-const spark = $('spark'), sctx = spark.getContext('2d');
-let facing = 'environment', stream = null, mpCam = null, pose = null;
-let camRunning = false, selfie = false;
-let landmarks = null, lastMeasure = null, tracking = false;
-let angleSamples = [], repState = 'idle', cur = null;
-let reps = [], totalScore = 0;
+  <section class="card" id="repsCard" style="display:none">
+    <b>Tiap rep</b>
+    <div id="reps"></div>
+  </section>
 
-/* ---------- util geometri ---------- */
-function vis(lm, i) { return (lm[i] && lm[i].visibility != null) ? lm[i].visibility : 0.5; }
+  <p class="foot">Alat ini mengukur dan menampilkan gerakan, tidak menilai benar atau salah. Mode 3D memakai titik tiga dimensi dari MediaPipe, sehingga sudut bisa diukur dari depan, belakang, atau samping. Kedalaman (jarak ke kamera) diperkirakan oleh model, jadi 3D kurang tepat dibanding 2D yang kameranya tegak lurus ke arah gerakan. Ukuran seperti "lutut masuk" juga perkiraan, bukan alat ukur klinis. Sumbu tegak dianggap sejajar kamera yang diletakkan lurus (tidak miring).</p>
+</main>
+
+<script type="module">
+// ==LOGIC START==
+const dz = p => p.z || 0;
 function angleAt(a, b, c) {
-  const v1x = a.x - b.x, v1y = a.y - b.y, v2x = c.x - b.x, v2y = c.y - b.y;
-  const d = v1x * v2x + v1y * v2y, m1 = Math.hypot(v1x, v1y), m2 = Math.hypot(v2x, v2y);
-  if (!m1 || !m2) return 0;
-  let co = Math.max(-1, Math.min(1, d / (m1 * m2)));
-  return Math.acos(co) * 180 / Math.PI;
+  const v1x = a.x - b.x, v1y = a.y - b.y, v1z = dz(a) - dz(b);
+  const v2x = c.x - b.x, v2y = c.y - b.y, v2z = dz(c) - dz(b);
+  const m = Math.hypot(v1x, v1y, v1z) * Math.hypot(v2x, v2y, v2z);
+  if (!m) return NaN;
+  return Math.acos(Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y + v1z * v2z) / m))) * 180 / Math.PI;
 }
-function devFromVertical(top, bot) {
-  return Math.atan2(Math.abs(top.x - bot.x), Math.abs(top.y - bot.y) + 1e-6) * 180 / Math.PI;
+// sudut ruas dari garis tegak (sumbu y ke atas). Tanpa z sama dengan hitungan 2D lama.
+function leanFromVertical(lower, upper) {
+  const dx = upper.x - lower.x, dy = lower.y - upper.y, d3 = dz(upper) - dz(lower);
+  const m = Math.hypot(dx, dy, d3);
+  if (!m) return NaN;
+  return Math.acos(Math.max(-1, Math.min(1, dy / m))) * 180 / Math.PI;
 }
+const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (dz(a) + dz(b)) / 2 });
+const RAD = 180 / Math.PI;
 
-/* ---------- aturan tiap gerakan ---------- */
-const SIDE = { L: { sh: 11, el: 13, wr: 15, hip: 23, knee: 25 },
-               R: { sh: 12, el: 14, wr: 16, hip: 24, knee: 26 } };
-function pickSide(lm) {
-  const L = vis(lm, 11) + vis(lm, 13) + vis(lm, 23), R = vis(lm, 12) + vis(lm, 14) + vis(lm, 24);
-  return L >= R ? SIDE.L : SIDE.R;
-}
-function tempoCheck(d) {
-  return d.time < 0.8
-    ? { ok: 0, t: 'Terlalu cepat', d: d.time.toFixed(1) + 's', cue: 'Kendalikan tempo, target ±2 detik per rep' }
-    : { ok: 2, t: 'Tempo terkontrol', d: d.time.toFixed(1) + 's' };
-}
-const EXERCISES = {
-  squat: {
-    hint: 'berdiri tegak dulu, lalu squat sedalam mungkin',
-    start: a => a < 150,
-    end: (a, d) => a > 160 && d.min < 140,
-    measure(lm) {
-      const s = pickSide(lm);
-      if (vis(lm, s.sh) < 0.45 || vis(lm, s.hip) < 0.45 || vis(lm, s.knee) < 0.45) return null;
-      const sh = lm[s.sh], hip = lm[s.hip], knee = lm[s.knee];
-      return { a: angleAt(sh, hip, knee), lean: devFromVertical(sh, hip),
-        pts: { sh, hip, knee, mid: { x: (sh.x + hip.x + knee.x) / 3, y: (sh.y + hip.y + knee.y) / 3 } } };
-    },
-    checks(d) {
-      const c = [];
-      if (d.min <= 100) c.push({ ok: 2, t: 'Depth bagus', d: Math.round(d.min) + '°' });
-      else if (d.min <= 115) c.push({ ok: 1, t: 'Depth kurang dalam', d: Math.round(d.min) + '°', cue: 'Turun lebih dalam — paha mendekati sejajar lantai' });
-      else c.push({ ok: 0, t: 'Depth terlalu dangkal', d: Math.round(d.min) + '°', cue: 'Turun lebih dalam — paha mendekati sejajar lantai' });
-      if (d.lean <= 30) c.push({ ok: 2, t: 'Torso stabil', d: 'miring maks ' + Math.round(d.lean) + '°' });
-      else if (d.lean <= 42) c.push({ ok: 1, t: 'Torso agak miring', d: Math.round(d.lean) + '°', cue: 'Jaga dada tetap tegak, core aktif' });
-      else c.push({ ok: 0, t: 'Torso terlalu miring', d: Math.round(d.lean) + '°', cue: 'Jaga dada tetap tegak, core aktif' });
-      c.push(tempoCheck(d));
-      return c;
-    }
-  },
-  curl: {
-    hint: 'siku di samping badan, rentangkan lalu curl',
-    start: a => a < 105,
-    end: (a, d) => a > 150 && d.min < 75,
-    measure(lm) {
-      const s = pickSide(lm);
-      if (vis(lm, s.sh) < 0.45 || vis(lm, s.el) < 0.45 || vis(lm, s.wr) < 0.45) return null;
-      const sh = lm[s.sh], el = lm[s.el], wr = lm[s.wr];
-      return { a: angleAt(sh, el, wr), elbowDev: devFromVertical(sh, el),
-        pts: { sh, el, wr, mid: { x: el.x, y: el.y } } };
-    },
-    checks(d) {
-      const c = [];
-      if (d.min <= 50) c.push({ ok: 2, t: 'Kontraksi penuh', d: Math.round(d.min) + '°' });
-      else if (d.min <= 70) c.push({ ok: 1, t: 'Kurang penuh di atas', d: Math.round(d.min) + '°', cue: 'Angkat lebih tinggi — siku < 50°' });
-      else c.push({ ok: 0, t: 'Rentang terlalu kecil', d: Math.round(d.min) + '°', cue: 'Angkat lebih tinggi — siku < 50°' });
-      if (d.max >= 145) c.push({ ok: 2, t: 'Ekstensi penuh', d: Math.round(d.max) + '°' });
-      else c.push({ ok: 0, t: 'Tidak lurus di bawah', d: Math.round(d.max) + '°', cue: 'Luruskan lengan penuh di bawah' });
-      if (d.elbowDev <= 20) c.push({ ok: 2, t: 'Siku stabil', d: Math.round(d.elbowDev) + '°' });
-      else c.push({ ok: 1, t: 'Siku bergeser', d: Math.round(d.elbowDev) + '°', cue: 'Jaga siku tetap di samping badan' });
-      c.push(tempoCheck(d));
-      return c;
-    }
-  },
-  press: {
-    hint: 'beban di bahu, press ke atas sampai lockout',
-    start: a => a > 152,
-    end: (a, d) => a > 160 && d.min < 125,
-    measure(lm) {
-      const s = pickSide(lm);
-      if (vis(lm, s.sh) < 0.45 || vis(lm, s.el) < 0.45 || vis(lm, s.wr) < 0.45) return null;
-      const sh = lm[s.sh], el = lm[s.el], wr = lm[s.wr], hip = lm[s.hip];
-      const o = { a: angleAt(sh, el, wr), lean: 0,
-        pts: { sh, el, wr, mid: { x: el.x, y: el.y } } };
-      if (hip && vis(lm, s.hip) > 0.4) o.lean = devFromVertical(sh, hip);
-      if (o.a > 152) o.wristDev = Math.abs(wr.x - sh.x);
-      return o;
-    },
-    checks(d) {
-      const c = [];
-      if (d.max >= 168) c.push({ ok: 2, t: 'Lockout penuh', d: Math.round(d.max) + '°' });
-      else if (d.max >= 160) c.push({ ok: 1, t: 'Lockout kurang', d: Math.round(d.max) + '°', cue: 'Lockout siku sampai lurus (≥168°)' });
-      else c.push({ ok: 0, t: 'Tidak lockout', d: Math.round(d.max) + '°', cue: 'Lockout siku sampai lurus (≥168°)' });
-      if (d.wristDev <= 0.08) c.push({ ok: 2, t: 'Pergelangan di atas bahu', d: (d.wristDev * 100).toFixed(0) });
-      else c.push({ ok: 1, t: 'Beban menjauh dari bahu', d: (d.wristDev * 100).toFixed(0), cue: 'Selesaikan dengan tangan tepat di atas bahu' });
-      if (d.lean <= 15) c.push({ ok: 2, t: 'Torso tegak', d: Math.round(d.lean) + '°' });
-      else c.push({ ok: 0, t: 'Badan condong', d: Math.round(d.lean) + '°', cue: 'Jaga torso tegak, jangan mengayun' });
-      c.push(tempoCheck(d));
-      return c;
-    }
-  }
+const SIGNALS = {
+  knee:     { label: 'Lutut',            need: ['hip', 'knee', 'ankle'], f: p => angleAt(p.hip, p.knee, p.ankle), at: p => p.knee },
+  hip:      { label: 'Pinggul',          need: ['sh', 'hip', 'knee'],    f: p => angleAt(p.sh, p.hip, p.knee),    at: p => p.hip },
+  elbow:    { label: 'Siku',             need: ['sh', 'el', 'wr'],       f: p => angleAt(p.sh, p.el, p.wr),       at: p => p.el },
+  shoulder: { label: 'Bahu',             need: ['hip', 'sh', 'el'],      f: p => angleAt(p.hip, p.sh, p.el),      at: p => p.sh },
+  ankle:    { label: 'Pergelangan kaki', need: ['knee', 'ankle', 'toe'], f: p => angleAt(p.knee, p.ankle, p.toe), at: p => p.ankle },
+  torso:    { label: 'Torso dari tegak', need: ['hip', 'sh'],           f: p => leanFromVertical(p.hip, p.sh),   at: p => mid(p.hip, p.sh) },
+  thigh:    { label: 'Paha dari tegak',  need: ['knee', 'hip'],         f: p => leanFromVertical(p.knee, p.hip), at: p => mid(p.knee, p.hip) }
 };
-let EX = EXERCISES.squat, currentEx = 'squat';
+const POINTS = { wr: 'Pergelangan tangan', el: 'Siku', sh: 'Bahu', hip: 'Pinggul', knee: 'Lutut', ankle: 'Mata kaki' };
+const AUX = { lr: 'Beda kiri-kanan', valgus: 'Lutut masuk/keluar', tilt: 'Bahu & pinggul miring', wrist: 'Tinggi tangan' };
+const PRESETS = {
+  squat:    { label: 'Squat',                  sig: 'knee',  angles: ['knee', 'hip', 'torso'],       trail: ['hip'],       aux: ['lr', 'valgus'] },
+  deadlift: { label: 'Deadlift / RDL',         sig: 'hip',   angles: ['hip', 'torso', 'knee'],       trail: ['wr'],        aux: ['lr', 'tilt'] },
+  press:    { label: 'Overhead press',         sig: 'elbow', angles: ['elbow', 'shoulder', 'torso'], trail: ['wr'],        aux: ['lr', 'wrist'] },
+  bench:    { label: 'Bench press',            sig: 'elbow', angles: ['elbow', 'shoulder'],          trail: ['wr'],        aux: ['lr', 'wrist'] },
+  curl:     { label: 'Curl',                   sig: 'elbow', angles: ['elbow', 'shoulder'],          trail: ['wr'],        aux: ['lr'] },
+  row:      { label: 'Row',                    sig: 'elbow', angles: ['elbow', 'torso', 'hip'],      trail: ['wr'],        aux: ['lr', 'tilt'] },
+  lunge:    { label: 'Lunge / split squat',    sig: 'knee',  angles: ['knee', 'hip', 'torso'],       trail: ['hip'],       aux: ['valgus', 'tilt'] },
+  pullup:   { label: 'Pull-up / lat pulldown', sig: 'elbow', angles: ['elbow', 'shoulder'],          trail: ['wr', 'sh'],  aux: ['lr', 'wrist'] },
+  hipthrust:{ label: 'Hip thrust',             sig: 'hip',   angles: ['hip', 'knee'],                trail: ['hip'],       aux: ['lr', 'tilt'] },
+  custom:   { label: 'Kustom (atur sendiri)',  sig: 'knee',  angles: ['knee'],                       trail: ['wr'],        aux: [] }
+};
 
-/* ---------- mesin rep ---------- */
-function onMeasure(m) {
-  angleSamples.push(m.a);
-  if (angleSamples.length > 200) angleSamples.shift();
-  if (repState === 'idle') {
-    if (EX.start(m.a)) {
-      repState = 'inrep';
-      cur = { min: m.a, max: m.a, t0: performance.now(), lean: 0, elbowDev: 0, wristDev: 1 };
+// Ukuran tambahan dari titik 3D (meter). W = { L:{...}, R:{...} } titik tiap sisi.
+// Tanda: lutut masuk positif; miring/tinggi positif = sisi kanan lebih tinggi.
+function frontalMeasures(W, want) {
+  const out = {};
+  const Lh = W.L.hip, Rh = W.R.hip;
+  let xb = { x: Rh.x - Lh.x, z: dz(Rh) - dz(Lh) };
+  const xl = Math.hypot(xb.x, xb.z);
+  if (xl < 1e-6) return out;
+  xb = { x: xb.x / xl, z: xb.z / xl };
+  const proj = (p, o) => (p.x - o.x) * xb.x + (dz(p) - dz(o)) * xb.z;
+  if (want.valgus) {
+    for (const side of ['L', 'R']) {
+      const c = W[side], dy = c.ankle.y - c.hip.y;
+      if (dy <= 1e-6) continue;
+      const ky = c.knee.y - c.hip.y, kx = proj(c.knee, c.hip), ax = proj(c.ankle, c.hip);
+      const off = kx - ax * ky / dy;                 // geser lutut dari garis pinggul-mata kaki
+      const medial = side === 'L' ? off : -off;      // ke arah tengah badan = masuk
+      const thigh = Math.hypot(c.knee.x - c.hip.x, c.knee.y - c.hip.y, dz(c.knee) - dz(c.hip));
+      if (thigh > 1e-6) out['val' + side] = medial / thigh * 100;
     }
-  } else {
-    cur.min = Math.min(cur.min, m.a);
-    cur.max = Math.max(cur.max, m.a);
-    if (m.lean != null) cur.lean = Math.max(cur.lean, m.lean);
-    if (m.elbowDev != null) cur.elbowDev = Math.max(cur.elbowDev, m.elbowDev);
-    if (m.wristDev != null) cur.wristDev = Math.min(cur.wristDev, m.wristDev);
-    if (EX.end(m.a, cur)) { finishRep(); repState = 'idle'; }
   }
+  if (want.tilt) {
+    const t = (a, b) => Math.atan2(a.y - b.y, Math.hypot(b.x - a.x, dz(b) - dz(a))) * RAD; // a=kiri, b=kanan
+    out.shTilt = t(W.L.sh, W.R.sh);
+    out.hipTilt = t(W.L.hip, W.R.hip);
+  }
+  if (want.wrist) {
+    const tl = Math.hypot((W.L.sh.x + W.R.sh.x - W.L.hip.x - W.R.hip.x) / 2, (W.L.sh.y + W.R.sh.y - W.L.hip.y - W.R.hip.y) / 2,
+                          (dz(W.L.sh) + dz(W.R.sh) - dz(W.L.hip) - dz(W.R.hip)) / 2);
+    if (tl > 1e-6) out.wrLvl = (W.L.wr.y - W.R.wr.y) / tl * 100;
+  }
+  return out;
 }
-function finishRep() {
-  const d = { min: cur.min, max: cur.max, lean: cur.lean, elbowDev: cur.elbowDev,
-              wristDev: cur.wristDev, time: (performance.now() - cur.t0) / 1000 };
-  const checks = EX.checks(d);
-  let sc = 100;
-  checks.forEach(c => { if (c.ok === 0) sc -= 25; else if (c.ok === 1) sc -= 10; });
-  sc = Math.max(0, sc);
-  reps.push(sc); totalScore += sc;
-  $('repCount').textContent = reps.length;
-  $('lastScore').textContent = sc;
-  $('avgScore').textContent = Math.round(totalScore / reps.length);
-  $('repTime').textContent = d.time.toFixed(1) + 's';
-  renderChecks(checks, sc);
-}
-function renderChecks(checks, sc) {
-  const ul = $('checks'); ul.innerHTML = '';
-  const cues = [];
-  checks.forEach(c => {
-    const li = document.createElement('li');
-    li.textContent = (c.ok === 2 ? '🟢 ' : c.ok === 1 ? '🟡 ' : '🔴 ') + c.t + ' — ' + c.d;
-    li.className = c.ok === 2 ? 'ok2' : c.ok === 1 ? 'ok1' : 'ok0';
-    ul.appendChild(li);
-    if (c.cue && !cues.includes(c.cue)) cues.push(c.cue);
-  });
-  $('cues').textContent = cues.length
-    ? '💡 Perbaiki: ' + cues.join(' · ')
-    : '✅ Semua check lolos — teknik bagus, lanjutkan!';
-  const card = document.createElement('div');
-  card.className = 'rep-card';
-  card.innerHTML = '<div class="rep-head"><span>Rep ' + reps.length + '</span>' +
-    '<span class="scoreS ' + (sc >= 85 ? 'ok2' : sc >= 70 ? 'ok1' : 'ok0') + '">' + sc + '</span></div>' +
-    checks.map(c => '<div class="rline ' + (c.ok === 2 ? 'ok2' : c.ok === 1 ? 'ok1' : 'ok0') + '">' + c.t + ' — ' + c.d + '</div>').join('');
-  const rp = $('reps'); rp.prepend(card);
-  while (rp.children.length > 8) rp.removeChild(rp.lastChild);
+// tampak: sudut garis bahu terhadap bidang gambar. ~0 = depan/belakang, ~90 = samping
+function viewAngle(W) {
+  const dx = Math.abs(W.R.sh.x - W.L.sh.x), d3 = Math.abs(dz(W.R.sh) - dz(W.L.sh));
+  return Math.atan2(d3, dx) * RAD;
 }
 
-/* ---------- pose + kamera ---------- */
-function initPose() {
-  pose = new Pose({ locateFile: f => 'https://cdn.jsdelivr.net/npm/@mediapipe/pose/' + f });
-  pose.setOptions({ modelComplexity: 1, smoothLandmarks: true, enableSegmentation: false,
-    minDetectionConfidence: 0.5, minTrackingConfidence: 0.5, selfieMode: selfie });
-  pose.onResults(onResults);
+// Pendeteksi rep: puncak dan lembah sinyal (zigzag). Satu rep = siklus penuh (A, B, C).
+function createRepTracker(opt) {
+  const cfg = Object.assign({ amp: 20, hold: 1.0 }, opt || {});
+  let dir = 0, hi = null, lo = null, k = 0, samples = [], win = null;
+  const ext = [], reps = [];
+
+  function lastOf(type) { for (let i = ext.length - 1; i >= 0; i--) if (ext[i].type === type) return ext[i]; return null; }
+
+  function tryRep() {
+    const n = ext.length;
+    if (n < 3) return null;
+    const C = ext[n - 1], B = ext[n - 2], A = ext[n - 3];
+    if (!A.start || A.type !== C.type) return null;
+    C.start = true;
+    const seg = samples.filter(s => s.t >= A.t && s.t <= C.t);
+    const torso = seg.length ? seg.reduce((a, s) => a + s.torso, 0) / seg.length : 1;
+    const stepSpeed = [];
+    let len1 = 0, len2 = 0;
+    for (let i = 1; i < seg.length; i++) {
+      const d = Math.hypot(seg[i].x - seg[i - 1].x, seg[i].y - seg[i - 1].y) / torso;
+      const dt = seg[i].t - seg[i - 1].t;
+      if (seg[i].t <= B.t) len1 += d; else len2 += d;
+      if (dt > 0) stepSpeed.push(d / dt);
+    }
+    let peak = 0;
+    for (let i = 0; i + 5 <= stepSpeed.length; i++) {
+      let s = 0; for (let j = 0; j < 5; j++) s += stepSpeed[i + j];
+      peak = Math.max(peak, s / 5);
+    }
+    const xs = seg.map(s => s.x);
+    // ukuran tambahan: nilai terbesar (menurut besar mutlak) selama rep
+    const aux = {};
+    seg.forEach(s => {
+      if (!s.aux) return;
+      for (const key in s.aux) {
+        const v = s.aux[key];
+        if (isFinite(v) && (aux[key] === undefined || Math.abs(v) > Math.abs(aux[key]))) aux[key] = v;
+      }
+    });
+    const rep = {
+      n: reps.length + 1, tStart: A.t, tEnd: C.t, duration: C.t - A.t,
+      aVal: A.v, bVal: B.v, cVal: C.v, bType: B.type,
+      rom: Math.max(Math.abs(A.v - B.v), Math.abs(C.v - B.v)),
+      t1: B.t - A.t, t2: C.t - B.t,
+      speed1: B.t > A.t ? len1 / (B.t - A.t) : NaN,
+      speed2: C.t > B.t ? len2 / (C.t - B.t) : NaN,
+      peakSpeed: peak,
+      drift: xs.length ? (Math.max.apply(null, xs) - Math.min.apply(null, xs)) / torso : NaN,
+      aux
+    };
+    reps.push(rep);
+    samples = samples.filter(s => s.t >= C.t);
+    return rep;
+  }
+  function confirm(e) {
+    // waktu puncak/lembah = saat pertama sinyal tiba di dekat nilainya
+    if (ext.length) {
+      const prev = ext[ext.length - 1], tol = cfg.amp * 0.15;
+      const f = samples.find(s => s.t >= prev.t && Math.abs(s.v - e.v) <= tol);
+      if (f && f.t < e.t) e.t = f.t;
+    }
+    e.start = ext.length === 0; ext.push(e); return tryRep();
+  }
+  function holdOK(cand, type) {
+    const same = lastOf(type), opp = lastOf(type === 'peak' ? 'valley' : 'peak');
+    if (same && opp) {
+      const range = Math.abs(same.v - opp.v);
+      if (Math.abs(cand.v - same.v) > 0.3 * range) return false;
+    }
+    return true;
+  }
+  function push(t, v, pt, torso, aux) {
+    samples.push({ t, v, x: pt ? pt.x : 0, y: pt ? pt.y : 0, torso: torso || 1, aux: aux || null });
+    const s = { t, v, k: k++ };
+    if (!win || Math.abs(v - win.v) > cfg.amp * 0.25) win = { t, v };
+    const still = t - win.t >= cfg.hold;
+    if (!hi) { hi = s; lo = s; return null; }
+    let out = null;
+    if (dir === 0) {
+      if (v > hi.v) hi = s;
+      if (v < lo.v) lo = s;
+      if (hi.v - lo.v >= cfg.amp) {
+        if (hi.k > lo.k) { out = confirm({ type: 'valley', t: lo.t, v: lo.v }); dir = 1; }
+        else { out = confirm({ type: 'peak', t: hi.t, v: hi.v }); dir = -1; }
+      }
+    } else if (dir === 1) {
+      if (v > hi.v) hi = s;
+      else if (hi.v - v >= cfg.amp) { out = confirm({ type: 'peak', t: hi.t, v: hi.v }); dir = -1; lo = s; }
+      else if (still && hi.v - v <= cfg.amp * 0.25 && holdOK(hi, 'peak')) {
+        out = confirm({ type: 'peak', t: hi.t, v: hi.v }); dir = -1; lo = s;
+      }
+    } else {
+      if (v < lo.v) lo = s;
+      else if (v - lo.v >= cfg.amp) { out = confirm({ type: 'valley', t: lo.t, v: lo.v }); dir = 1; hi = s; }
+      else if (still && v - lo.v <= cfg.amp * 0.25 && holdOK(lo, 'valley')) {
+        out = confirm({ type: 'valley', t: lo.t, v: lo.v }); dir = 1; hi = s;
+      }
+    }
+    return out;
+  }
+  function reset() { dir = 0; hi = lo = null; k = 0; samples = []; win = null; ext.length = 0; reps.length = 0; }
+  return { push, reset, reps, ext, cfg };
 }
-function onResults(res) {
-  if (res && res.poseLandmarks) {
-    landmarks = res.poseLandmarks; tracking = true;
-    const m = EX.measure(landmarks);
-    if (m) { lastMeasure = m; onMeasure(m); $('liveAngle').textContent = Math.round(m.a); }
-  } else { landmarks = null; tracking = false; lastMeasure = null; }
+// ==LOGIC END==
+
+// ===== UI + MediaPipe =====
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), vid = $('vid'), gr = $('gr'), gctx = gr.getContext('2d');
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task';
+const CHAIN = {
+  L: { sh: 11, el: 13, wr: 15, hip: 23, knee: 25, ankle: 27, heel: 29, toe: 31 },
+  R: { sh: 12, el: 14, wr: 16, hip: 24, knee: 26, ankle: 28, heel: 30, toe: 32 }
+};
+const CONN = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,29],[29,31],[27,31],[28,30],[30,32],[28,32],[15,17],[15,19],[15,21],[16,18],[16,20],[16,22]];
+const COL = { wr: '#22d3ee', el: '#fb923c', sh: '#f472b6', hip: '#facc15', knee: '#a3e635', ankle: '#818cf8' };
+const ACOL = { knee: '#a3e635', hip: '#facc15', elbow: '#fb923c', shoulder: '#f472b6', ankle: '#818cf8', torso: '#38bdf8', thigh: '#34d399' };
+const XCOL = { lr: '#f87171', valgus: '#fb7185', tilt: '#c084fc', wrist: '#2dd4bf' };
+
+const S = {
+  preset: 'squat', sig: 'knee', angles: new Set(), trails: new Set(), aux: new Set(),
+  side: null, viewAng: null, mode: 'cam', mirror: false, running: false, paused: false,
+  sm: { L: {}, R: {} }, sm3: { L: {}, R: {} }, trailPts: {}, series: [], torsoS: null, lastTs: 0,
+  tracker: createRepTracker({ amp: 20 }), landmarker: null, stream: null, recorder: null, recChunks: []
+};
+
+function setStatus(t) { $('status').textContent = t; }
+function hint(t) { const h = $('hint'); if (t) { h.textContent = t; h.style.display = 'block'; } else h.style.display = 'none'; }
+
+// ---------- UI awal ----------
+function buildUI() {
+  $('preset').innerHTML = Object.keys(PRESETS).map(k => '<option value="' + k + '">' + PRESETS[k].label + '</option>').join('');
+  $('sig').innerHTML = Object.keys(SIGNALS).map(k => '<option value="' + k + '">' + SIGNALS[k].label + '</option>').join('');
+  $('angChips').innerHTML = Object.keys(SIGNALS).map(k => '<span class="chip" data-a="' + k + '">' + SIGNALS[k].label + '</span>').join('');
+  $('trlChips').innerHTML = Object.keys(POINTS).map(k => '<span class="chip" data-p="' + k + '">' + POINTS[k] + '</span>').join('');
+  $('auxChips').innerHTML = Object.keys(AUX).map(k => '<span class="chip" data-x="' + k + '">' + AUX[k] + '</span>').join('');
+  applyPreset('squat');
 }
-async function toggleCamera() {
-  if (camRunning) { stopAll(); return; }
+function paint(sel, set, attr, colors) {
+  document.querySelectorAll(sel).forEach(c => {
+    const k = c.dataset[attr], on = set.has(k); c.classList.toggle('on', on);
+    c.style.background = on ? colors[k] : ''; c.style.borderColor = on ? colors[k] : '';
+  });
+}
+function refreshChips() {
+  paint('#angChips .chip', S.angles, 'a', ACOL);
+  paint('#trlChips .chip', S.trails, 'p', COL);
+  paint('#auxChips .chip', S.aux, 'x', XCOL);
+}
+function applyPreset(key) {
+  const p = PRESETS[key]; S.preset = key;
+  S.sig = p.sig; $('sig').value = p.sig;
+  S.angles = new Set(p.angles); S.angles.add(p.sig);
+  S.trails = new Set(p.trail); S.aux = new Set(p.aux);
+  $('sigName').textContent = SIGNALS[S.sig].label;
+  refreshChips(); resetSet();
+}
+function resetSet() {
+  S.tracker.reset(); S.trailPts = {}; S.series = []; S.sm = { L: {}, R: {} }; S.sm3 = { L: {}, R: {} }; S.torsoS = null; S.viewAng = null;
+  $('reps').innerHTML = ''; $('repsCard').style.display = 'none'; $('exp').disabled = true;
+  $('nRep').textContent = '0'; $('sigNow').textContent = '-'; $('romLast').textContent = '-'; $('auxLive').style.display = 'none';
+}
+
+// ---------- MediaPipe ----------
+async function loadModel() {
+  if (S.landmarker) return S.landmarker;
+  setStatus('Memuat model pose (butuh internet, hanya sekali)...');
+  const mod = await import(MP + '/vision_bundle.mjs');
+  const fs = await mod.FilesetResolver.forVisionTasks(MP + '/wasm');
+  const make = delegate => mod.PoseLandmarker.createFromOptions(fs, {
+    baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numPoses: 1,
+    minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5
+  });
+  try { S.landmarker = await make('GPU'); } catch (e) { S.landmarker = await make('CPU'); }
+  return S.landmarker;
+}
+async function start() {
+  const src = $('src').value;
+  $('go').disabled = true;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: facing }, width: { ideal: 960 }, height: { ideal: 540 } }, audio: false });
+    if (src !== 'file' && !window.isSecureContext) throw new Error('Kamera butuh alamat https atau localhost. Untuk tes tanpa kamera, pilih Upload video.');
+    await loadModel();
+    stopMedia();
+    if (src === 'file') {
+      const f = $('file').files[0];
+      if (!f) { $('file').click(); $('go').disabled = false; setStatus('Pilih file video, lalu tekan Mulai lagi.'); return; }
+      S.mode = 'file'; S.mirror = false;
+      vid.srcObject = null; vid.src = URL.createObjectURL(f); vid.loop = false;
+      vid.playbackRate = parseFloat($('rate').value) || 1;
+      vid.onended = () => { stop(); setStatus('Video selesai. ' + S.tracker.reps.length + ' rep terdeteksi.'); };
+    } else {
+      S.mode = 'cam'; S.mirror = src === 'user';
+      S.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: src }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      vid.srcObject = S.stream;
+    }
+    await vid.play();
+    resetSet(); S.side = null; S.paused = false;
+    S.running = true; $('go').textContent = 'Stop'; $('go').disabled = false;
+    $('pause').disabled = S.mode !== 'file'; $('pause').textContent = 'Jeda';
+    setStatus('Berjalan. Mulai gerakan.');
+    requestAnimationFrame(tick);
   } catch (e) {
-    try { stream = await navigator.mediaDevices.getUserMedia({ video: true }); }
-    catch (e2) { $('hint').textContent = '❌ Izin kamera ditolak — izinkan akses kamera lalu coba lagi.'; return; }
+    $('go').disabled = false;
+    setStatus('Gagal: ' + (e && e.message ? e.message : e));
   }
-  video.srcObject = stream;
-  await video.play().catch(() => {});
-  selfie = (facing === 'user');
-  if (!pose) initPose(); else pose.setOptions({ selfieMode: selfie });
-  if (!mpCam) mpCam = new Camera(video, {
-    onFrame: async () => { if (video.readyState >= 2 && pose) await pose.send({ image: video }); },
-    width: 640, height: 480 });
-  mpCam.start(); camRunning = true;
-  $('camBtn').textContent = '⏹ Stop'; $('camBtn').classList.add('stop');
 }
-function stopAll() {
-  if (mpCam) { mpCam.stop(); mpCam = null; }
-  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
-  video.srcObject = null; camRunning = false;
-  $('camBtn').textContent = '▶ Mulai Kamera'; $('camBtn').classList.remove('stop');
-}
-function resetStats() {
-  reps = []; totalScore = 0; repState = 'idle'; angleSamples = [];
-  ['repCount', 'avgScore', 'lastScore', 'repTime'].forEach(i => $(i).textContent = '—');
-  $('checks').innerHTML = ''; $('cues').textContent = ''; $('reps').innerHTML = '';
+function stopMedia() { if (S.stream) { S.stream.getTracks().forEach(t => t.stop()); S.stream = null; } }
+function stop() {
+  S.running = false; stopMedia(); try { vid.pause(); } catch (e) {}
+  if (S.recorder) stopRec();
+  $('go').textContent = 'Mulai'; $('pause').disabled = true; hint(''); $('hud').style.display = 'none';
 }
 
-/* ---------- overlay & grafik ---------- */
-function drawOverlay() {
-  const w = canvas.width, h = canvas.height;
-  ctx.clearRect(0, 0, w, h);
-  if (!landmarks) return;
+function tick() {
+  if (!S.running) return;
+  if (vid.readyState >= 2 && vid.videoWidth && !S.paused) {
+    const W = vid.videoWidth, H = vid.videoHeight;
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const ts = performance.now();
+    if (ts > S.lastTs) {
+      S.lastTs = ts;
+      let res = null;
+      try { res = S.landmarker.detectForVideo(vid, ts); } catch (e) {}
+      frame(res, W, H, S.mode === 'file' ? vid.currentTime : ts / 1000);
+    }
+  }
+  requestAnimationFrame(tick);
+}
+
+function smooth(store, key, p, a) {
+  const o = store[key];
+  store[key] = o ? { x: o.x + a * (p.x - o.x), y: o.y + a * (p.y - o.y), z: o.z + a * (dz(p) - o.z) } : { x: p.x, y: p.y, z: dz(p) };
+  return store[key];
+}
+function pickAuto(lm) {
+  const v = s => (lm[CHAIN[s].sh].visibility + lm[CHAIN[s].hip].visibility + lm[CHAIN[s].knee].visibility + lm[CHAIN[s].el].visibility + lm[CHAIN[s].wr].visibility) / 5;
+  const l = v('L'), r = v('R');
+  if (!S.side) S.side = l >= r ? 'L' : 'R';
+  else if (S.side === 'L' && r > l + 0.15) S.side = 'R';
+  else if (S.side === 'R' && l > r + 0.15) S.side = 'L';
+  return S.side;
+}
+// teks tidak boleh ikut terbalik saat tampilan kamera depan dicerminkan
+function outlined(text, x, y, color, size) {
   ctx.save();
-  if (selfie) { ctx.translate(w, 0); ctx.scale(-1, 1); }
-  ctx.strokeStyle = 'rgba(74,222,128,.85)'; ctx.lineWidth = 3;
-  if (window.POSE_CONNECTIONS) for (const cn of POSE_CONNECTIONS) {
-    if (vis(landmarks, cn[0]) < 0.35 || vis(landmarks, cn[1]) < 0.35) continue;
-    const p = landmarks[cn[0]], q = landmarks[cn[1]];
-    ctx.beginPath(); ctx.moveTo(p.x * w, p.y * h); ctx.lineTo(q.x * w, q.y * h); ctx.stroke();
-  }
-  landmarks.forEach((p, i) => {
-    if (vis(landmarks, i) < 0.35) return;
-    ctx.fillStyle = '#c4b5fd';
-    ctx.beginPath(); ctx.arc(p.x * w, p.y * h, 3, 0, 6.3); ctx.fill();
-  });
-  if (lastMeasure && lastMeasure.pts) {
-    const cols = { sh: '#f472b6', hip: '#facc15', knee: '#38bdf8', el: '#fb923c', wr: '#22d3ee' };
-    for (const k in lastMeasure.pts) {
-      const p = lastMeasure.pts[k];
-      if (!p || p.x == null) continue;
-      ctx.fillStyle = cols[k] || '#fff';
-      ctx.beginPath(); ctx.arc(p.x * w, p.y * h, 7, 0, 6.3); ctx.fill();
-    }
-    const mid = lastMeasure.pts.mid;
-    if (mid) {
-      const t = Math.round(lastMeasure.a) + '°';
-      ctx.font = 'bold 24px system-ui';
-      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.fillStyle = '#fff';
-      ctx.strokeText(t, mid.x * w + 14, mid.y * h);
-      ctx.fillText(t, mid.x * w + 14, mid.y * h);
-    }
-  }
+  ctx.translate(x, y); if (S.mirror) ctx.scale(-1, 1);
+  ctx.font = 'bold ' + (size || Math.max(18, cv.width / 34)) + 'px system-ui';
+  ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.strokeText(text, 0, 0);
+  ctx.fillStyle = color || '#fff'; ctx.fillText(text, 0, 0);
   ctx.restore();
 }
-function drawSpark() {
-  const w = spark.width, h = spark.height;
-  sctx.clearRect(0, 0, w, h);
-  const n = angleSamples;
-  if (n.length < 2) return;
-  const mn = Math.min.apply(null, n), mx = Math.max.apply(null, n), rng = (mx - mn) || 1;
-  sctx.beginPath();
-  n.forEach((v, i) => {
-    const x = i / 199 * w, y = h - 4 - ((v - mn) / rng) * (h - 8);
-    i ? sctx.lineTo(x, y) : sctx.moveTo(x, y);
-  });
-  sctx.strokeStyle = '#38bdf8'; sctx.lineWidth = 2; sctx.stroke();
-}
-function loop() {
-  drawOverlay(); drawSpark();
-  const st = $('state');
-  if (!camRunning) { st.textContent = 'mati'; st.className = 'badge off'; }
-  else if (!tracking) { st.textContent = 'cari posisi…'; st.className = 'badge off'; }
-  else { st.textContent = repState === 'inrep' ? 'REP!' : 'siap'; st.className = 'badge'; }
-  requestAnimationFrame(loop);
+function line(a, b, color, w, dash) {
+  ctx.setLineDash(dash || []); ctx.strokeStyle = color; ctx.lineWidth = w;
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]);
 }
 
-/* ---------- events ---------- */
-document.querySelectorAll('.pill').forEach(b => b.addEventListener('click', () => {
-  document.querySelectorAll('.pill').forEach(x => x.classList.remove('active'));
-  b.classList.add('active');
-  currentEx = b.dataset.ex; EX = EXERCISES[currentEx];
-  $('exHint').textContent = EX.hint;
-  resetStats();
-}));
-$('camBtn').addEventListener('click', toggleCamera);
-$('flipBtn').addEventListener('click', () => {
-  facing = facing === 'environment' ? 'user' : 'environment';
-  if (camRunning) { stopAll(); toggleCamera(); }
-});
-$('resetBtn').addEventListener('click', resetStats);
-video.addEventListener('loadedmetadata', () => {
-  canvas.width = video.videoWidth || 640; canvas.height = video.videoHeight || 480;
-});
-$('exHint').textContent = EX.hint;
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+const f1 = x => isFinite(x) ? x.toFixed(1) : '-';
+const f0 = x => isFinite(x) ? Math.round(x) : '-';
+const sgn = (v, pos, neg) => (v >= 0 ? pos : neg);
+
+function frame(res, W, H, t) {
+  ctx.save();
+  if (S.mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(vid, 0, 0, W, H);
+  const lm = res && res.landmarks && res.landmarks[0];
+  if (!lm) { ctx.restore(); hint('Badan belum terdeteksi. Mundur sampai kepala sampai kaki kelihatan.'); drawGraph(); return; }
+  const wl = res.worldLandmarks && res.worldLandmarks[0];
+  const use3d = $('mode').value === '3d' && !!wl;
+
+  // titik dua sisi: P2 = gambar (untuk menggambar), M = titik ukur (3D atau 2D), W3 = 3D untuk ukuran tambahan
+  const P2 = { L: {}, R: {} }, M = { L: {}, R: {} }, W3 = { L: {}, R: {} }, V = { L: {}, R: {} };
+  for (const side of ['L', 'R']) for (const k of Object.keys(CHAIN[side])) {
+    const i = CHAIN[side][k], p = lm[i];
+    V[side][k] = p.visibility;
+    P2[side][k] = smooth(S.sm[side], k, { x: p.x * W, y: p.y * H, z: 0 }, 0.6);
+    if (wl) W3[side][k] = smooth(S.sm3[side], k, wl[i], 0.6);
+    M[side][k] = use3d ? W3[side][k] : P2[side][k];
+  }
+  // tampak (depan/belakang, serong, samping)
+  if (wl) {
+    const va = viewAngle(W3);
+    S.viewAng = S.viewAng == null ? va : S.viewAng + 0.1 * (va - S.viewAng);
+  } else {
+    const torso2 = Math.hypot(P2.L.sh.x - P2.L.hip.x, P2.L.sh.y - P2.L.hip.y) || 1;
+    const r = Math.abs(P2.R.sh.x - P2.L.sh.x) / torso2;
+    const va = r > 0.9 ? 10 : r < 0.4 ? 80 : 45;
+    S.viewAng = S.viewAng == null ? va : S.viewAng + 0.1 * (va - S.viewAng);
+  }
+  const viewTxt = S.viewAng < 30 ? 'depan/belakang' : S.viewAng > 60 ? 'samping' : 'serong';
+
+  const sel = $('side').value;
+  let act;
+  if (sel === 'both') act = ['L', 'R'];
+  else if (sel === 'L' || sel === 'R') act = [sel];
+  else act = S.viewAng < 50 ? ['L', 'R'] : [pickAuto(lm)];
+  const primary = act.length === 1 ? act[0] : pickAuto(lm);
+
+  // rangka penuh
+  const lineW = Math.max(3, W / 200);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = lineW;
+  for (const [a, b] of CONN) {
+    if (lm[a].visibility < 0.3 || lm[b].visibility < 0.3) continue;
+    ctx.beginPath(); ctx.moveTo(lm[a].x * W, lm[a].y * H); ctx.lineTo(lm[b].x * W, lm[b].y * H); ctx.stroke();
+  }
+  act.forEach(side => {
+    const P = P2[side];
+    ctx.strokeStyle = '#a3e635'; ctx.lineWidth = lineW * 1.6;
+    ctx.beginPath(); ['wr', 'el', 'sh', 'hip', 'knee', 'ankle', 'toe'].forEach((k, i) => i ? ctx.lineTo(P[k].x, P[k].y) : ctx.moveTo(P[k].x, P[k].y)); ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ['wr', 'el', 'sh', 'hip', 'knee', 'ankle'].forEach(k => { ctx.beginPath(); ctx.arc(P[k].x, P[k].y, lineW * 1.6, 0, 7); ctx.fill(); });
+  });
+
+  // jejak titik
+  const maxLen = parseInt($('trlLen').value, 10);
+  act.forEach(side => S.trails.forEach(k => {
+    if (V[side][k] < 0.4) return;
+    const id = side + k, arr = S.trailPts[id] || (S.trailPts[id] = []);
+    arr.push({ x: P2[side][k].x, y: P2[side][k].y });
+    if (maxLen > 0 && arr.length > maxLen) arr.shift();
+    if (maxLen === 0 && arr.length > 4000) arr.shift();
+    ctx.strokeStyle = COL[k]; ctx.lineWidth = lineW * 1.3;
+    for (let i = 1; i < arr.length; i++) {
+      ctx.globalAlpha = maxLen > 0 ? 0.25 + 0.75 * i / arr.length : 0.9;
+      ctx.beginPath(); ctx.moveTo(arr[i - 1].x, arr[i - 1].y); ctx.lineTo(arr[i].x, arr[i].y); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }));
+  // garis tegak di tengah telapak kaki
+  const mx = (lm[CHAIN[primary].heel].x + lm[CHAIN[primary].toe].x) / 2 * W;
+  line({ x: mx, y: 0 }, { x: mx, y: H }, 'rgba(255,255,255,.4)', 2, [6, 8]);
+
+  // sudut yang dipilih
+  const torso2d = Math.hypot(P2[primary].sh.x - P2[primary].hip.x, P2[primary].sh.y - P2[primary].hip.y);
+  if (S.torsoS == null) S.torsoS = torso2d; else S.torsoS += 0.1 * (torso2d - S.torsoS);
+  act.forEach(side => S.angles.forEach(k => {
+    const d = SIGNALS[k];
+    if (!d.need.every(n => V[side][n] >= 0.4)) return;
+    const val = d.f(M[side]); if (!isFinite(val)) return;
+    const at = d.at(P2[side]);
+    outlined(Math.round(val) + '°', at.x + lineW * 3, at.y - lineW * 2, ACOL[k]);
+  }));
+
+  // sinyal utama (rata-rata dua sisi kalau mode kedua sisi)
+  const sd = SIGNALS[S.sig];
+  const vals = {};
+  act.forEach(side => { if (sd.need.every(n => V[side][n] >= 0.4)) { const v = sd.f(M[side]); if (isFinite(v)) vals[side] = v; } });
+  const keys = Object.keys(vals);
+  // ukuran tambahan
+  const aux = {}; const liveLines = [];
+  if (S.aux.has('lr') && sd.need.every(n => V.L[n] >= 0.4 && V.R[n] >= 0.4)) {
+    const a = sd.f(M.L), b = sd.f(M.R);
+    if (isFinite(a) && isFinite(b)) { aux.lr = Math.abs(a - b); liveLines.push('Beda kiri-kanan (' + sd.label + '): <b>' + f0(aux.lr) + '°</b> (kiri ' + f0(a) + '°, kanan ' + f0(b) + '°)'); }
+  }
+  const want = { valgus: S.aux.has('valgus'), tilt: S.aux.has('tilt'), wrist: S.aux.has('wrist') };
+  if (wl && (want.valgus || want.tilt || want.wrist)) {
+    const okL = n => V.L[n] >= 0.4, okR = n => V.R[n] >= 0.4;
+    const needV = want.valgus && ['hip', 'knee', 'ankle'].every(n => okL(n) && okR(n));
+    const needT = want.tilt && ['sh', 'hip'].every(n => okL(n) && okR(n));
+    const needW = want.wrist && ['sh', 'hip', 'wr'].every(n => okL(n) && okR(n));
+    const fm = frontalMeasures(W3, { valgus: needV, tilt: needT, wrist: needW });
+    Object.assign(aux, fm);
+    if (needV && fm.valL !== undefined) {
+      liveLines.push('Lutut: kiri <b>' + sgn(fm.valL, 'masuk ', 'keluar ') + f0(Math.abs(fm.valL)) + '%</b>, kanan <b>' + sgn(fm.valR, 'masuk ', 'keluar ') + f0(Math.abs(fm.valR)) + '%</b> panjang paha');
+      ['L', 'R'].forEach(sd2 => {
+        const c = P2[sd2], v = fm['val' + sd2];
+        line(c.hip, c.ankle, XCOL.valgus, 2, [5, 6]);
+        outlined((v >= 0 ? 'masuk ' : 'keluar ') + f0(Math.abs(v)) + '%', c.knee.x + lineW * 3, c.knee.y + lineW * 4, XCOL.valgus, Math.max(14, cv.width / 44));
+      });
+    }
+    if (needT && fm.shTilt !== undefined) {
+      liveLines.push('Bahu miring <b>' + f1(Math.abs(fm.shTilt)) + '°</b> (' + sgn(fm.shTilt, 'kanan', 'kiri') + ' lebih tinggi), pinggul <b>' + f1(Math.abs(fm.hipTilt)) + '°</b> (' + sgn(fm.hipTilt, 'kanan', 'kiri') + ' lebih tinggi)');
+      line(P2.L.sh, P2.R.sh, '#f472b6', lineW, null); line(P2.L.hip, P2.R.hip, '#facc15', lineW, null);
+    }
+    if (needW && fm.wrLvl !== undefined) {
+      liveLines.push('Tangan: ' + sgn(fm.wrLvl, 'kanan', 'kiri') + ' lebih tinggi <b>' + f0(Math.abs(fm.wrLvl)) + '%</b> panjang torso');
+      line(P2.L.wr, P2.R.wr, XCOL.wrist, lineW, [8, 6]);
+    }
+  } else if (!wl && (want.valgus || want.tilt || want.wrist)) {
+    liveLines.push('Ukuran tambahan butuh titik 3D dari model (tidak tersedia pada frame ini).');
+  }
+  ctx.restore();
+
+  $('hud').textContent = 'Tampak: ' + viewTxt + ' · ' + (use3d ? '3D' : '2D') + ' · ' + (act.length === 2 ? 'kedua sisi' : (act[0] === 'L' ? 'sisi kiri' : 'sisi kanan'));
+  $('hud').style.display = 'block';
+  if (liveLines.length) { $('auxLive').innerHTML = liveLines.join('<br>'); $('auxLive').style.display = 'block'; } else $('auxLive').style.display = 'none';
+
+  if (!keys.length) { hint('Bagian tubuh untuk "' + sd.label + '" belum kelihatan. Atur posisi kamera.'); drawGraph(); return; }
+  const raw = keys.reduce((a, k) => a + vals[k], 0) / keys.length;
+  const trackKey = S.trails.size ? [...S.trails][0] : 'hip';
+  const pt = P2[primary][trackKey];
+  S.series.push([t, raw]);
+  if (S.series.length > 20000) S.series.shift();
+  $('sigNow').textContent = Math.round(raw) + '°';
+  const rep = S.tracker.push(t, raw, pt, S.torsoS, aux);
+  hint('');
+  if (rep) showRep(rep);
+  drawGraph();
 }
-loop();
+
+// ---------- grafik ----------
+function drawGraph() {
+  const W = gr.width, H = gr.height;
+  gctx.clearRect(0, 0, W, H);
+  const s = S.series; if (s.length < 2) return;
+  const t1 = s[s.length - 1][0], t0 = t1 - 12;
+  const vis = s.filter(p => p[0] >= t0);
+  let mn = Infinity, mx = -Infinity;
+  vis.forEach(p => { mn = Math.min(mn, p[1]); mx = Math.max(mx, p[1]); });
+  const pad = Math.max(8, (mx - mn) * 0.12); mn -= pad; mx += pad;
+  const X = t => (t - t0) / 12 * W, Y = v => H - 8 - (v - mn) / (mx - mn) * (H - 16);
+  S.tracker.reps.forEach(r => {
+    if (r.tEnd < t0) return;
+    gctx.fillStyle = 'rgba(34,211,238,.10)';
+    gctx.fillRect(X(Math.max(r.tStart, t0)), 0, X(r.tEnd) - X(Math.max(r.tStart, t0)), H);
+  });
+  gctx.strokeStyle = ACOL[S.sig] || '#22d3ee'; gctx.lineWidth = 3; gctx.beginPath();
+  vis.forEach((p, i) => i ? gctx.lineTo(X(p[0]), Y(p[1])) : gctx.moveTo(X(p[0]), Y(p[1]))); gctx.stroke();
+  S.tracker.ext.forEach(e => {
+    if (e.t < t0) return;
+    gctx.fillStyle = e.type === 'peak' ? '#f59e0b' : '#a3e635';
+    gctx.beginPath(); gctx.arc(X(e.t), Y(e.v), 5, 0, 7); gctx.fill();
+  });
+  gctx.fillStyle = '#8da0b3'; gctx.font = '18px system-ui';
+  gctx.fillText(Math.round(mx - pad) + '°', 6, 20); gctx.fillText(Math.round(mn + pad) + '°', 6, H - 10);
+}
+
+// ---------- hasil per rep ----------
+function auxText(a) {
+  const o = [];
+  if (a.lr !== undefined) o.push('beda kiri-kanan maks ' + f0(a.lr) + '°');
+  if (a.valL !== undefined) o.push('lutut kiri ' + sgn(a.valL, 'masuk ', 'keluar ') + f0(Math.abs(a.valL)) + '%, kanan ' + sgn(a.valR, 'masuk ', 'keluar ') + f0(Math.abs(a.valR)) + '%');
+  if (a.shTilt !== undefined) o.push('bahu miring maks ' + f1(Math.abs(a.shTilt)) + '° (' + sgn(a.shTilt, 'kanan', 'kiri') + ' tinggi), pinggul ' + f1(Math.abs(a.hipTilt)) + '°');
+  if (a.wrLvl !== undefined) o.push('tangan ' + sgn(a.wrLvl, 'kanan', 'kiri') + ' lebih tinggi maks ' + f0(Math.abs(a.wrLvl)) + '%');
+  return o.join(' · ');
+}
+function showRep(rep) {
+  $('repsCard').style.display = 'block'; $('exp').disabled = false;
+  $('nRep').textContent = S.tracker.reps.length;
+  $('romLast').textContent = Math.round(rep.rom) + '°';
+  const lab = SIGNALS[S.sig].label;
+  const down = rep.bVal < rep.aVal;
+  const el = document.createElement('div'); el.className = 'rep';
+  const ax = auxText(rep.aux);
+  el.innerHTML = '<b>Rep ' + rep.n + '</b><span>' + lab + ' ' + Math.round(rep.aVal) + '° → ' + Math.round(rep.bVal) + '° → ' + Math.round(rep.cVal) + '°</span><br>' +
+    'Jangkauan <b style="font-size:14px">' + Math.round(rep.rom) + '°</b> · sudut ' + (down ? 'mengecil ' : 'membesar ') + f1(rep.t1) + ' dtk, lalu ' + (down ? 'membesar ' : 'mengecil ') + f1(rep.t2) + ' dtk' +
+    '<br><span>Kecepatan titik: fase 1 ' + f1(rep.speed1) + ', fase 2 ' + f1(rep.speed2) + ', puncak ' + f1(rep.peakSpeed) + ' (panjang torso per detik) · geser samping ' + f1(rep.drift * 100) + '% torso</span>' +
+    (ax ? '<br><span style="color:#c4d0dc">' + ax + '</span>' : '');
+  $('reps').prepend(el);
+}
+
+// ---------- rekam video hasil ----------
+function startRec() {
+  try {
+    const types = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+    const mime = types.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
+    if (!mime) throw new Error('Browser ini tidak mendukung rekam video.');
+    const cs = cv.captureStream(30);
+    S.recChunks = [];
+    S.recorder = new MediaRecorder(cs, { mimeType: mime, videoBitsPerSecond: 4000000 });
+    S.recorder.ondataavailable = e => { if (e.data && e.data.size) S.recChunks.push(e.data); };
+    S.recorder.onstop = () => {
+      const blob = new Blob(S.recChunks, { type: mime });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = 'hasil-tracking.' + (mime.indexOf('mp4') > -1 ? 'mp4' : 'webm'); a.click();
+      S.recorder = null; $('rec').style.display = 'none'; $('recbtn').textContent = 'Rekam hasil'; $('recbtn').classList.remove('on');
+      setStatus('Rekaman tersimpan sebagai file unduhan.');
+    };
+    S.recorder.start(500);
+    $('rec').style.display = 'block'; $('recbtn').textContent = 'Stop rekam'; $('recbtn').classList.add('on');
+  } catch (e) { setStatus('Gagal rekam: ' + e.message); }
+}
+function stopRec() { try { S.recorder.stop(); } catch (e) {} }
+
+// ---------- event ----------
+$('go').onclick = () => S.running ? (stop(), setStatus('Berhenti.')) : start();
+$('preset').onchange = () => applyPreset($('preset').value);
+$('sig').onchange = () => {
+  S.sig = $('sig').value; S.angles.add(S.sig); $('sigName').textContent = SIGNALS[S.sig].label; refreshChips();
+  S.tracker.reset(); S.series = []; $('reps').innerHTML = ''; $('repsCard').style.display = 'none'; $('nRep').textContent = '0';
+};
+$('side').onchange = () => { S.side = null; S.sm = { L: {}, R: {} }; S.sm3 = { L: {}, R: {} }; S.trailPts = {}; };
+$('mode').onchange = () => { S.sm3 = { L: {}, R: {} }; };
+$('src').onchange = () => { if ($('src').value === 'file') $('file').click(); };
+$('file').onchange = () => { const f = $('file').files[0]; if (f) setStatus('Dipilih: ' + f.name + '. Tekan Mulai.'); };
+$('rate').onchange = () => { vid.playbackRate = parseFloat($('rate').value) || 1; };
+$('pause').onclick = () => { S.paused = !S.paused; if (S.paused) vid.pause(); else vid.play(); $('pause').textContent = S.paused ? 'Lanjut' : 'Jeda'; };
+$('amp').oninput = () => { const a = parseInt($('amp').value, 10); $('ampV').textContent = a; S.tracker.cfg.amp = a; };
+$('reset').onclick = resetSet;
+$('recbtn').onclick = () => S.recorder ? stopRec() : startRec();
+$('angChips').onclick = e => { const k = e.target.dataset && e.target.dataset.a; if (!k) return; if (S.angles.has(k)) S.angles.delete(k); else S.angles.add(k); refreshChips(); };
+$('trlChips').onclick = e => {
+  const k = e.target.dataset && e.target.dataset.p; if (!k) return;
+  if (S.trails.has(k)) { S.trails.delete(k); delete S.trailPts['L' + k]; delete S.trailPts['R' + k]; } else S.trails.add(k);
+  refreshChips();
+};
+$('auxChips').onclick = e => { const k = e.target.dataset && e.target.dataset.x; if (!k) return; if (S.aux.has(k)) S.aux.delete(k); else S.aux.add(k); refreshChips(); };
+$('exp').onclick = () => {
+  const data = { exportedAt: new Date().toISOString(), preset: S.preset, signal: S.sig, sensitivity: S.tracker.cfg.amp,
+    measure: $('mode').value, reps: S.tracker.reps, series: S.series.map(p => [+p[0].toFixed(3), +p[1].toFixed(2)]) };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+  a.download = 'tracking-' + S.preset + '.json'; a.click();
+};
+buildUI();
 </script>
 </body>
 </html>
