@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tracker Gerakan Fitnes</title>
+<style>
+:root {
+  --bg: #070b10;
+  --bg-elevated: #0d131b;
+  --card: #111821;
+  --card-hover: #151e28;
+  --line: #1e2a38;
+  --line-soft: #182230;
+  --tx: #eef3f9;
+  --tx-secondary: #b8c7d6;
+  --mute: #7d91a8;
+  --acc: #22d3ee;
+  --acc-dim: rgba(34, 211, 238, 0.15);
+  --acc-glow: rgba(34, 211, 238, 0.35);
+  --success: #34d399;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  --radius: 16px;
+  --radius-sm: 10px;
+  --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+  --shadow-soft: 0 2px 12px rgba(0, 0, 0, 0.25);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--tx);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  min-height: 100vh;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(34, 211, 238, 0.07), transparent),
+    radial-gradient(ellipse 60% 40% at 100% 0%, rgba(56, 189, 248, 0.04), transparent);
+}
+
+header {
+  padding: 18px 16px 6px;
+  text-align: center;
+}
+
+h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+h1 span {
+  color: var(--mute);
+  font-weight: 450;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+main {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 8px 14px 48px;
+}
+
+/* Video stage */
+.stage {
+  position: relative;
+  background: #000;
+  border-radius: 18px;
+  overflow: hidden;
+  min-height: 200px;
+  box-shadow: var(--shadow), 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+
+canvas#cv {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 72vh;
+  background: #000;
+}
+
+#hint {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 12px;
+  background: rgba(7, 11, 16, 0.82);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  padding: 9px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  display: none;
+  color: var(--tx-secondary);
+}
+
+#hud {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  background: rgba(7, 11, 16, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  color: var(--tx-secondary);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  display: none;
+  letter-spacing: 0.01em;
+}
+
+#rec {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25);
+  display: none;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.7; transform: scale(0.92); }
+}
+
+/* Cards */
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-top: 12px;
+  box-shadow: var(--shadow-soft);
+  transition: border-color 0.2s ease;
+}
+
+.card:hover {
+  border-color: #263445;
+}
+
+.row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.row + .row {
+  margin-top: 12px;
+}
+
+/* Form controls */
+label.cap {
+  color: var(--mute);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  display: block;
+  margin-bottom: 5px;
+}
+
+button,
+select {
+  background: var(--bg-elevated);
+  color: var(--tx);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  outline: none;
+}
+
+button:hover:not(:disabled),
+select:hover {
+  background: var(--card-hover);
+  border-color: #2c3c50;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+button.primary {
+  background: linear-gradient(180deg, #2dd4ee 0%, #22d3ee 100%);
+  color: #04222a;
+  border-color: transparent;
+  font-weight: 650;
+  box-shadow: 0 2px 12
+... 
