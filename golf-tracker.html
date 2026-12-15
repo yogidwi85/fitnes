@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tracker Swing Golf</title>
+<style>
+:root{--bg:#0b0f14;--card:#131a22;--line:#223040;--tx:#e8eef5;--mute:#8da0b3;--acc:#22d3ee;--bs:#38bdf8;--ds:#fb923c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:12px 14px 2px}
+h1{margin:0;font-size:19px}
+h1 span{color:var(--mute);font-weight:400;font-size:13px;margin-left:6px}
+h2{margin:0 0 8px;font-size:16px}
+main{max-width:820px;margin:0 auto;padding:8px 12px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.row+.row{margin-top:8px}
+button,select,input[type=number]{background:#1b2633;color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px}
+input[type=number]{width:90px}
+button.primary{background:var(--acc);color:#04222a;border-color:var(--acc);font-weight:600}
+button:disabled{opacity:.45}
+label.cap{color:var(--mute);font-size:12px;display:block;margin-bottom:3px}
+progress{width:100%;height:10px}
+.st{color:var(--mute);font-size:13px;margin-top:6px;min-height:18px}
+canvas.view{display:block;width:100%;height:auto;max-height:70vh;background:#000;border-radius:10px;margin-top:8px}
+canvas.ch{width:100%;height:150px;display:block;background:#0e151c;border-radius:10px;margin-top:8px}
+input[type=range]{width:100%}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:500}
+.leg{font-size:12px;color:var(--mute);margin-top:4px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 8px}
+.foot{color:var(--mute);font-size:12px;margin-top:14px}
+.hide{display:none}
+</style>
+</head>
+<body>
+<header><h1>Tracker Swing Golf <span>perubahan gerak badan dari posisi awal</span></h1></header>
+<main>
+  <section class="card">
+    <h2>Pengaturan</h2>
+    <div class="row">
+      <div><label class="cap">Video diperlambat berapa kali? (1 = normal)</label><input type="number" id="slow" value="1" min="1" max="32" step="1"></div>
+      <div><label class="cap">FPS file video</label>
+        <select id="fps"><option value="0">Otomatis</option><option value="30">30</option><option value="60">60</option><option value="120">120</option><option value="240">240</option></select></div>
+    </div>
+    <p class="st" style="margin-top:8px">Rekam slo-mo 120 atau 240 fps, kamera diam, seluruh badan kelihatan, mulai rekam saat posisi awal (address). Tempo dihitung sebagai rasio, jadi tidak terpengaruh kecepatan putar video. Waktu mutlak memakai pengali di atas.</p>
+  </section>
+
+  <div id="panels"></div>
+  <section class="card hide" id="combo"></section>
+
+  <p class="foot">Semua angka adalah perubahan dari posisi awal (address) dan perbandingan dengan swing acuanmu sendiri. Tidak ada angka standar yang dipakai untuk menilai benar atau salah. Putaran bahu dan pinggul dihitung dari titik 3D hasil perkiraan model dari satu kamera, jadi kasar. Gunakan untuk melihat perbedaan antar swing dengan kamera yang diletakkan sama. Titik impact adalah perkiraan dari kecepatan tangan puncak. Klub, bola, dan arah bola tidak dilacak.</p>
+</main>
+
+<script type="module">
+// ==LOGIC START==
+const RAD = 180 / Math.PI;
+function median(a) { if (!a.length) return NaN; const b = a.slice().sort((x, y) => x - y); const m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; }
+function fillGaps(arr, ok) {
+  const n = arr.length, out = arr.slice(); let last = -1;
+  for (let i = 0; i < n; i++) {
+    if (!ok[i]) continue;
+    if (last < 0) { for (let j = 0; j < i; j++) out[j] = arr[i]; }
+    else if (i - last > 1) { for (let j = last + 1; j < i; j++) out[j] = arr[last] + (arr[i] - arr[last]) * (j - last) / (i - last); }
+    last = i;
+  }
+  if (last >= 0) for (let j = last + 1; j < n; j++) out[j] = arr[last];
+  return out;
+}
+function smoothArr(a, w) {
+  if (w <= 1) return a.slice();
+  const h = w >> 1, n = a.length, o = new Array(n);
+  for (let i = 0; i < n; i++) { let s = 0, c = 0; for (let j = i - h; j <= i + h; j++) if (j >= 0 && j < n) { s += a[j]; c++; } o[i] = s / c; }
+  return o;
+}
+function unwrapDeg(a) {
+  const o = a.slice();
+  for (let i = 1; i < o.length; i++) {
+    while (o[i] - o[i - 1] > 180) o[i] -= 360;
+    while (o[i] - o[i - 1] < -180) o[i] += 360;
+  }
+  return o;
+}
+const argmax = (a, lo, hi) => { let b = lo; for (let i = lo; i <= hi; i++) if (a[i] > a[b]) b = i; return b; };
+const argmin = (a, lo, hi) => { let b = lo; for (let i = lo; i <= hi; i++) if (a[i] < a[b]) b = i; return b; };
+
+// raw: { t[], ok[], handX[], handY[], headX[], headY[], shX[], shY[], hpX[], hpY[], shRot[], hipRot[] }
+// semua koordinat dalam piksel (sumbu y ke bawah), rotasi dalam derajat (dari titik 3D)
+function analyzeSwing(raw, opt) {
+  const o = Object.assign({ slow: 1, smoothW: 3 }, opt || {});
+  const n = raw.t.length;
+  if (n < 10) return { error: 'Terlalu sedikit frame.' };
+  const okc = raw.ok.filter(Boolean).length;
+  if (okc < n * 0.6) return { error: 'Badan hanya terdeteksi di ' + Math.round(okc / n * 100) + '% frame. Pastikan seluruh badan kelihatan.' };
+  const F = a => smoothArr(fillGaps(a, raw.ok), o.smoothW);
+  const hx = F(raw.handX), hy = F(raw.handY), ex = F(raw.headX), ey = F(raw.headY);
+  const sx = F(raw.shX), sy = F(raw.shY), px = F(raw.hpX), py = F(raw.hpY);
+  const shR = smoothArr(unwrapDeg(fillGaps(raw.shRot, raw.ok)), o.smoothW);
+  const hipR = smoothArr(unwrapDeg(fillGaps(raw.hipRot, raw.ok)), o.smoothW);
+  const t = raw.t, dt = (t[n - 1] - t[0]) / (n - 1);
+  const tr = t.map(x => (x - t[0]) / o.slow);
+  const torsoArr = sx.map((_, i) => Math.hypot(sx[i] - px[i], sy[i] - py[i]));
+  const na = Math.max(4, Math.min(n >> 2, Math.round(0.3 / dt)));
+
+  const findStart = (h0, torso0) => {
+    const d = i => Math.hypot(hx[i] - h0.x, hy[i] - h0.y) / torso0;
+    for (let i = 0; i < n - 3; i++) if (d(i) > 0.1 && d(i + 1) > 0.1 && d(i + 2) > 0.1) return i;
+    return -1;
+  };
+  // posisi awal: median beberapa frame pertama, diperbaiki setelah titik mulai gerak diketahui
+  let nb = 3;
+  let h0 = { x: median(hx.slice(0, nb)), y: median(hy.slice(0, nb)) }, torso0 = median(torsoArr.slice(0, nb));
+  let iStart = findStart(h0, torso0);
+  if (iStart < 0) return { error: 'Gerakan swing tidak terdeteksi. Coba video yang dimulai dari posisi awal.' };
+  nb = Math.max(3, Math.min(na, iStart - 1));
+  h0 = { x: median(hx.slice(0, nb)), y: median(hy.slice(0, nb)) }; torso0 = median(torsoArr.slice(0, nb));
+  iStart = findStart(h0, torso0);
+  if (iStart < 0) return { error: 'Gerakan swing tidak terdeteksi.' };
+
+  // kecepatan tangan (panjang torso per detik, waktu nyata)
+  const v = new Array(n).fill(0);
+  for (let i = 1; i < n - 1; i++) {
+    const dtt = (t[i + 1] - t[i - 1]) / o.slow;
+    v[i] = dtt > 0 ? Math.hypot(hx[i + 1] - hx[i - 1], hy[i + 1] - hy[i - 1]) / dtt / torso0 : 0;
+  }
+  v[0] = v[1]; v[n - 1] = v[n - 2];
+  const iPeak = argmax(v, iStart, n - 2);
+  let iTop = argmin(hy, iStart, iPeak);
+  if (iTop <= iStart) iTop = Math.min(iStart + 1, iPeak);
+  const iImpact = iPeak;
+  let iFinish = n - 1;
+  for (let i = iImpact + 1; i < n; i++) if (v[i] < 0.2 * v[iPeak]) { iFinish = i; break; }
+  if (!(iTop > iStart && iImpact > iTop)) return { error: 'Fase swing tidak bisa dipisahkan (puncak atau impact tidak jelas).' };
+
+  const bs = tr[iTop] - tr[iStart], ds = tr[iImpact] - tr[iTop];
+
+  // rotasi relatif terhadap posisi awal. Tanda diseragamkan: putaran backswing bahu = positif
+  const r0s = median(shR.slice(0, nb)), r0h = median(hipR.slice(0, nb));
+  const s = (shR[iTop] - r0s) < 0 ? -1 : 1;
+  const shN = shR.map(x => (x - r0s) * s), hipN = hipR.map(x => (x - r0h) * s);
+  const xf = shN.map((x, i) => x - hipN[i]);
+  // sudut tulang belakang (2D dari tegak), perubahan dari posisi awal
+  const ang = sx.map((_, i) => Math.atan2(Math.abs(sx[i] - px[i]), py[i] - sy[i]) * RAD);
+  const a0 = median(ang.slice(0, nb));
+  const spine = ang.map(a => a - a0);
+  // kepala (satuan panjang torso, + = kanan layar / + = turun)
+  const e0x = median(ex.slice(0, nb)), e0y = median(ey.slice(0, nb));
+  const headX = ex.map(x => (x - e0x) / torso0), headY = ey.map(y => (y - e0y) / torso0);
+  const maxAbs = (a, lo, hi) => { let m = 0; for (let i = lo; i <= hi; i++) m = Math.max(m, Math.abs(a[i])); return m; };
+  const rng = (a, lo, hi) => { let mn = Infinity, mx = -Infinity; for (let i = lo; i <= hi; i++) { mn = Math.min(mn, a[i]); mx = Math.max(mx, a[i]); } return mx - mn; };
+
+  const path = [];
+  for (let i = Math.max(0, iStart - 1); i <= iFinish; i++) path.push({ x: (hx[i] - h0.x) / torso0, y: (hy[i] - h0.y) / torso0, i });
+
+  return {
+    n, tr, torso0, h0, iStart, iTop, iImpact, iFinish, hx, hy, v,
+    series: { shN, hipN, xf, spine, headX, headY },
+    path,
+    summary: {
+      tempo: { backswing: bs, downswing: ds, ratio: ds > 0 ? bs / ds : NaN, total: tr[iFinish] - tr[iStart] },
+      rot: { shTop: shN[iTop], hipTop: hipN[iTop], xfTop: xf[iTop], xfMax: Math.max.apply(null, xf.slice(iStart, iImpact + 1)), shImp: shN[iImpact], hipImp: hipN[iImpact] },
+      spine: { top: spine[iTop], imp: spine[iImpact], maxAbs: maxAbs(spine, iStart, iImpact) },
+      head: { xTop: headX[iTop], yTop: headY[iTop], xImp: headX[iImpact], yImp: headY[iImpact],
+              maxAbsX: maxAbs(headX, iStart, iImpact), maxAbsY: maxAbs(headY, iStart, iImpact),
+              rangeX: rng(headX, iStart, iImpact), rangeY: rng(headY, iStart, iImpact) },
+      hand: { peakSpeed: v[iPeak], topHeight: (h0.y - hy[iTop]) / torso0 }
+    }
+  };
+}
+// selisih (sekarang - acuan) untuk semua nilai angka di ringkasan
+function diffSummary(cur, ref) {
+  const out = {};
+  for (const k in cur) {
+    if (typeof cur[k] === 'object' && cur[k] !== null) out[k] = diffSummary(cur[k], ref && ref[k] ? ref[k] : {});
+    else out[k] = (ref && typeof ref[k] === 'number' && isFinite(ref[k]) && isFinite(cur[k])) ? cur[k] - ref[k] : NaN;
+  }
+  return out;
+}
+// ==LOGIC END==
+
+// ===== UI + MediaPipe =====
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task';
+const CONN = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,29],[29,31],[27,31],[28,30],[30,32],[28,32],[15,17],[15,19],[15,21],[16,18],[16,20],[16,22]];
+const $ = id => document.getElementById(id);
+const S = { landmarker: null, cancel: false, busy: false, panels: {} };
+const VIEWS = {
+  face: { title: 'Dari depan (face-on)', headX: 'Geser kepala ke samping', headY: 'Kepala naik-turun', spine: 'Kemiringan samping tulang belakang' },
+  dtl:  { title: 'Dari belakang garis bola (down-the-line)', headX: 'Kepala maju-mundur', headY: 'Kepala naik-turun', spine: 'Condong depan tulang belakang' }
+};
+const f1 = x => isFinite(x) ? x.toFixed(1) : '-';
+const f2 = x => isFinite(x) ? x.toFixed(2) : '-';
+const sg = (x, d) => isFinite(x) ? (x > 0 ? '+' : '') + x.toFixed(d == null ? 1 : d) : '-';
+
+async function loadModel(setStatus) {
+  if (S.landmarker) return S.landmarker;
+  setStatus('Memuat model pose (butuh internet, hanya sekali)...');
+  const mod = await import(MP + '/vision_bundle.mjs');
+  const fs = await mod.FilesetResolver.forVisionTasks(MP + '/wasm');
+  const make = delegate => mod.PoseLandmarker.createFromOptions(fs, {
+    baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'IMAGE', numPoses: 1,
+    minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4
+  });
+  try { S.landmarker = await make('GPU'); } catch (e) { S.landmarker = await make('CPU'); }
+  return S.landmarker;
+}
+function seek(v, t) {
+  return new Promise(res => {
+    const on = () => { v.removeEventListener('seeked', on); requestAnimationFrame(() => res()); };
+    v.addEventListener('seeked', on);
+    v.currentTime = t;
+  });
+}
+function detectFps(v) {
+  return new Promise(res => {
+    if (!('requestVideoFrameCallback' in v)) return res(30);
+    const ts = []; let done = false;
+    const finish = () => {
+      if (done) return; done = true; try { v.pause(); } catch (e) {}
+      const d = []; for (let i = 1; i < ts.length; i++) { const x = ts[i] - ts[i - 1]; if (x > 0) d.push(x); }
+      res(d.length ? Math.round(1 / median(d)) : 30);
+    };
+    const cb = (now, meta) => { ts.push(meta.mediaTime); if (ts.length >= 24) finish(); else v.requestVideoFrameCallback(cb); };
+    v.muted = true; v.playbackRate = 1;
+    v.play().then(() => v.requestVideoFrameCallback(cb)).catch(() => res(30));
+    setTimeout(finish, 1500);
+  });
+}
+
+// ---------- panel per sudut ----------
+function makePanel(key) {
+  const V = VIEWS[key];
+  const sec = document.createElement('section'); sec.className = 'card';
+  sec.innerHTML =
+    '<h2>' + V.title + '</h2>' +
+    '<div class="row"><input type="file" accept="video/*" class="f">' +
+    '<div><label class="cap">Mulai (dtk)</label><input type="number" class="t0" value="0" min="0" step="0.1"></div>' +
+    '<div><label class="cap">Selesai (dtk, 0 = akhir)</label><input type="number" class="t1" value="0" min="0" step="0.1"></div></div>' +
+    '<div class="row"><button class="primary go">Analisa</button><button class="cancel hide">Batal</button></div>' +
+    '<progress class="pg hide" max="1" value="0"></progress><div class="st"></div>' +
+    '<div class="res hide">' +
+      '<canvas class="view"></canvas>' +
+      '<input type="range" class="sl" min="0" max="0" value="0">' +
+      '<div class="row"><button class="gStart">Mulai swing</button><button class="gTop">Puncak backswing</button><button class="gImp">Impact (perkiraan)</button><button class="gFin">Selesai</button></div>' +
+      '<div class="leg"><i style="background:#38bdf8"></i>backswing<i style="background:#fb923c"></i>downswing<i style="background:#fff"></i>jalur swing acuan</div>' +
+      '<canvas class="ch c1"></canvas><div class="leg"><i style="background:#f472b6"></i>putaran bahu<i style="background:#facc15"></i>putaran pinggul<i style="background:#34d399"></i>selisih (bahu minus pinggul), derajat dari posisi awal</div>' +
+      '<canvas class="ch c2"></canvas><div class="leg"><i style="background:#22d3ee"></i>kecepatan tangan (panjang torso per detik)<i style="background:#a3e635"></i>geser kepala x<i style="background:#fb7185"></i>kepala y (panjang torso)</div>' +
+      '<div class="tbl"></div>' +
+      '<div class="row"><button class="setref">Jadikan acuan</button><button class="clrref">Hapus acuan</button></div>' +
+    '</div>';
+  $('panels').appendChild(sec);
+  const P = {
+    key, V, sec, video: document.createElement('video'), an: null, frames: null, times: null, ref: null, showing: -1, want: -1, painting: false,
+    q: c => sec.querySelector(c)
+  };
+  P.video.muted = true; P.video.playsInline = true; P.video.preload = 'auto';
+  try { const r = localStorage.getItem('golfRef_' + key); if (r) P.ref = JSON.parse(r); } catch (e) {}
+  S.panels[key] = P;
+  const st = t => { P.q('.st').textContent = t; };
+  P.st = st;
+
+  P.q('.f').onchange = () => {
+    const f = P.q('.f').files[0]; if (!f) return;
+    if (P.video.src) URL.revokeObjectURL(P.video.src);
+    P.video.src = URL.createObjectURL(f);
+    st('Dipilih: ' + f.name);
+    P.q('.res').classList.add('hide'); P.an = null; renderCombo();
+  };
+  P.q('.go').onclick = () => analyze(P);
+  P.q('.cancel').onclick = () => { S.cancel = true; };
+  P.q('.sl').oninput = () => show(P, parseInt(P.q('.sl').value, 10));
+  P.q('.gStart').onclick = () => P.an && jump(P, P.an.iStart);
+  P.q('.gTop').onclick = () => P.an && jump(P, P.an.iTop);
+  P.q('.gImp').onclick = () => P.an && jump(P, P.an.iImpact);
+  P.q('.gFin').onclick = () => P.an && jump(P, P.an.iFinish);
+  P.q('.setref').onclick = () => saveRef(P);
+  P.q('.clrref').onclick = () => { P.ref = null; try { localStorage.removeItem('golfRef_' + key); } catch (e) {} if (P.an) { renderTable(P); show(P, P.showing, true); } };
+  return P;
+}
+function jump(P, i) { P.q('.sl').value = i; show(P, i); }
+
+async function analyze(P) {
+  if (S.busy) { P.st('Masih ada analisa lain berjalan.'); return; }
+  if (!P.video.src) { P.st('Pilih video dulu.'); return; }
+  S.busy = true; S.cancel = false;
+  P.q('.go').disabled = true; P.q('.cancel').classList.remove('hide'); P.q('.pg').classList.remove('hide');
+  try {
+    await loadModel(P.st);
+    const v = P.video;
+    if (!(v.readyState >= 1)) await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('Video tidak bisa dibuka.')); });
+    const manual = parseInt($('fps').value, 10);
+    P.st('Mendeteksi fps...');
+    const fps = manual > 0 ? manual : await detectFps(v);
+    const rate = Math.min(fps, 120), step = 1 / rate;
+    const t0 = Math.max(0, parseFloat(P.q('.t0').value) || 0);
+    let t1 = parseFloat(P.q('.t1').value) || 0; if (!(t1 > t0)) t1 = v.duration;
+    const times = []; for (let t = t0; t < t1 - 1e-6; t += step) times.push(t);
+    if (times.length < 12) throw new Error('Video terlalu pendek.');
+    const W = v.videoWidth, H = v.videoHeight;
+    const raw = { t: [], ok: [], handX: [], handY: [], headX: [], headY: [], shX: [], shY: [], hpX: [], hpY: [], shRot: [], hipRot: [] };
+    const frames = [];
+    const t0ms = performance.now();
+    for (let k = 0; k < times.length; k++) {
+      if (S.cancel) throw new Error('Dibatalkan.');
+      await seek(v, times[k]);
+      const res = S.landmarker.detect(v);
+      const lm = res.landmarks && res.landmarks[0], wl = res.worldLandmarks && res.worldLandmarks[0];
+      let ok = !!(lm && wl);
+      if (ok) {
+        const vis = [11, 12, 15, 16, 23, 24].reduce((a, i) => a + lm[i].visibility, 0) / 6;
+        if (vis < 0.3) ok = false;
+      }
+      raw.t.push(times[k]); raw.ok.push(ok);
+      if (ok) {
+        const m = (i, j, c) => (lm[i][c] + lm[j][c]) / 2;
+        raw.handX.push(m(15, 16, 'x') * W); raw.handY.push(m(15, 16, 'y') * H);
+        raw.headX.push(lm[0].x * W); raw.headY.push(lm[0].y * H);
+        raw.shX.push(m(11, 12, 'x') * W); raw.shY.push(m(11, 12, 'y') * H);
+        raw.hpX.push(m(23, 24, 'x') * W); raw.hpY.push(m(23, 24, 'y') * H);
+        raw.shRot.push(Math.atan2(wl[12].z - wl[11].z, wl[12].x - wl[11].x) * RAD);
+        raw.hipRot.push(Math.atan2(wl[24].z - wl[23].z, wl[24].x - wl[23].x) * RAD);
+        const f = new Float32Array(99); lm.forEach((p, i) => { f[i * 3] = p.x; f[i * 3 + 1] = p.y; f[i * 3 + 2] = p.visibility; }); frames.push(f);
+      } else {
+        ['handX', 'handY', 'headX', 'headY', 'shX', 'shY', 'hpX', 'hpY', 'shRot', 'hipRot'].forEach(q => raw[q].push(0)); frames.push(null);
+      }
+      if (k % 4 === 0) {
+        P.q('.pg').value = (k + 1) / times.length;
+        const el = (performance.now() - t0ms) / 1000, eta = el / (k + 1) * (times.length - k - 1);
+        P.st('Menganalisa frame ' + (k + 1) + ' dari ' + times.length + ' (sisa sekitar ' + Math.round(eta) + ' dtk)');
+        await new Promise(r => setTimeout(r, 0));
+      }
+    }
+    const slow = Math.max(1, parseFloat($('slow').value) || 1);
+    const an = analyzeSwing(raw, { slow, smoothW: rate >= 90 ? 5 : 3 });
+    if (an.error) throw new Error(an.error);
+    P.an = an; P.frames = frames; P.times = times;
+    P.q('.res').classList.remove('hide');
+    const sl = P.q('.sl'); sl.max = String(an.n - 1); sl.value = String(an.iStart);
+    P.st('Selesai: ' + an.n + ' frame dianalisa (' + rate + ' fps).');
+    renderTable(P); drawCharts(P);
+    show(P, an.iTop, true);
+    renderCombo();
+  } catch (e) {
+    P.st('Gagal: ' + (e && e.message ? e.message : e));
+  } finally {
+    S.busy = false; P.q('.go').disabled = false; P.q('.cancel').classList.add('hide'); P.q('.pg').classList.add('hide');
+  }
+}
+
+// ---------- tampilan frame ----------
+async function show(P, i, force) {
+  if (!P.an) return;
+  i = Math.max(0, Math.min(P.an.n - 1, i)); P.want = i;
+  if (P.painting) return;
+  P.painting = true;
+  try {
+    while (P.want !== P.showing || force) {
+      force = false;
+      const idx = P.want; P.showing = idx;
+      await seek(P.video, P.times[idx]);
+      paint(P, idx);
+    }
+  } finally { P.painting = false; }
+}
+function paint(P, i) {
+  const v = P.video, cv = P.q('.view'), ctx = cv.getContext('2d'), a = P.an;
+  const W = v.videoWidth, H = v.videoHeight;
+  if (cv.width !== W) { cv.width = W; cv.height = H; }
+  ctx.drawImage(v, 0, 0, W, H);
+  const lw = Math.max(3, W / 200);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const f = P.frames[i];
+  if (f) {
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = lw;
+    for (const [p, q] of CONN) {
+      if (f[p * 3 + 2] < 0.3 || f[q * 3 + 2] < 0.3) continue;
+      ctx.beginPath(); ctx.moveTo(f[p * 3] * W, f[p * 3 + 1] * H); ctx.lineTo(f[q * 3] * W, f[q * 3 + 1] * H); ctx.stroke();
+    }
+  }
+  // jalur acuan (dinormalkan ke posisi awal dan panjang torso swing ini)
+  if (P.ref && P.ref.path) {
+    ctx.setLineDash([8, 8]); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = lw;
+    ctx.beginPath();
+    P.ref.path.forEach((q, k) => { const x = a.h0.x + q[0] * a.torso0, y = a.h0.y + q[1] * a.torso0; k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  // jalur tangan sampai frame ini
+  for (let k = Math.max(a.iStart - 1, 1); k <= Math.min(i, a.iFinish); k++) {
+    ctx.strokeStyle = k <= a.iTop ? '#38bdf8' : '#fb923c'; ctx.lineWidth = lw * 1.4;
+    ctx.beginPath(); ctx.moveTo(a.hx[k - 1], a.hy[k - 1]); ctx.lineTo(a.hx[k], a.hy[k]); ctx.stroke();
+  }
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(a.hx[i], a.hy[i], lw * 1.8, 0, 7); ctx.fill();
+  // label fase
+  const lab = i < a.iStart ? 'posisi awal' : i < a.iTop ? 'backswing' : i < a.iImpact ? 'downswing' : i === a.iImpact ? 'impact (perkiraan)' : 'follow-through';
+  ctx.font = 'bold ' + Math.max(18, W / 26) + 'px system-ui';
+  ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.fillStyle = '#fff';
+  const txt = lab + ' · ' + a.tr[i].toFixed(2) + ' dtk';
+  ctx.strokeText(txt, 12, Math.max(30, W / 20)); ctx.fillText(txt, 12, Math.max(30, W / 20));
+  drawCursor(P, i);
+}
+
+// ---------- grafik ----------
+function chart(cv, series, tr, marks, cursor) {
+  const W = cv.width = cv.clientWidth * 2 || 800, H = cv.height = 300, c = cv.getContext('2d');
+  c.clearRect(0, 0, W, H);
+  const n = tr.length, tx = i => 8 + (tr[i] - tr[0]) / (tr[n - 1] - tr[0]) * (W - 16);
+  series.forEach((sr, si) => {
+    let mn = Infinity, mx = -Infinity;
+    sr.y.forEach(v => { mn = Math.min(mn, v); mx = Math.max(mx, v); });
+    sr.mn = mn; sr.mx = mx;
+  });
+  let mn = Infinity, mx = -Infinity;
+  series.filter(s => !s.alt).forEach(s => { mn = Math.min(mn, s.mn); mx = Math.max(mx, s.mx); });
+  const pad = Math.max(1e-6, (mx - mn) * 0.1); mn -= pad; mx += pad;
+  const Y = (v, s) => { const a = s.alt ? s.mn : mn, b = s.alt ? s.mx : mx, p = s.alt ? (s.mx - s.mn) * 0.1 : 0; return H - 14 - (v - (a - p)) / ((b + p) - (a - p) || 1) * (H - 28); };
+  // garis nol
+  if (mn < 0 && mx > 0) { c.strokeStyle = 'rgba(255,255,255,.2)'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, Y(0, {})); c.lineTo(W, Y(0, {})); c.stroke(); }
+  marks.forEach(m => {
+    c.strokeStyle = 'rgba(255,255,255,.35)'; c.setLineDash([6, 6]); c.beginPath(); c.moveTo(tx(m.i), 0); c.lineTo(tx(m.i), H); c.stroke(); c.setLineDash([]);
+    c.fillStyle = '#8da0b3'; c.font = '22px system-ui'; c.fillText(m.l, Math.min(tx(m.i) + 4, W - 90), 24);
+  });
+  series.forEach(s => {
+    c.strokeStyle = s.color; c.lineWidth = 3; c.beginPath();
+    s.y.forEach((v, i) => i ? c.lineTo(tx(i), Y(v, s)) : c.moveTo(tx(i), Y(v, s))); c.stroke();
+  });
+  c.fillStyle = '#8da0b3'; c.font = '20px system-ui';
+  series.filter(s => !s.alt).length && (c.fillText(f1(mx - pad), 6, 46), c.fillText(f1(mn + pad), 6, H - 18));
+  cv._geom = { n, tx, W, H };
+  if (cursor != null) {
+    c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.moveTo(tx(cursor), 0); c.lineTo(tx(cursor), H); c.stroke();
+  }
+}
+function drawCharts(P, cursor) {
+  const a = P.an, s = a.series;
+  const marks = [{ i: a.iStart, l: 'mulai' }, { i: a.iTop, l: 'puncak' }, { i: a.iImpact, l: 'impact' }];
+  chart(P.q('.c1'), [
+    { y: s.shN, color: '#f472b6' }, { y: s.hipN, color: '#facc15' }, { y: s.xf, color: '#34d399' }
+  ], a.tr, marks, cursor);
+  chart(P.q('.c2'), [
+    { y: a.v, color: '#22d3ee', alt: true }, { y: s.headX, color: '#a3e635' }, { y: s.headY, color: '#fb7185' }
+  ], a.tr, marks, cursor);
+}
+function drawCursor(P, i) { drawCharts(P, i); }
+
+// ---------- tabel ----------
+function rowsOf(P) {
+  const V = P.V;
+  return [
+    ['Waktu backswing (dtk)', s => s.tempo.backswing, 2],
+    ['Waktu downswing (dtk)', s => s.tempo.downswing, 2],
+    ['Rasio tempo (backswing : downswing)', s => s.tempo.ratio, 2],
+    ['Putaran bahu di puncak (°)', s => s.rot.shTop, 0],
+    ['Putaran pinggul di puncak (°)', s => s.rot.hipTop, 0],
+    ['Selisih bahu-pinggul di puncak (°)', s => s.rot.xfTop, 0],
+    ['Selisih bahu-pinggul terbesar (°)', s => s.rot.xfMax, 0],
+    [V.spine + ': di puncak (°)', s => s.spine.top, 1],
+    [V.spine + ': di impact (°)', s => s.spine.imp, 1],
+    [V.headX + ', terjauh (× torso)', s => s.head.maxAbsX, 2],
+    [V.headY + ', terjauh (× torso)', s => s.head.maxAbsY, 2],
+    ['Tinggi tangan di puncak (× torso)', s => s.hand.topHeight, 2],
+    ['Kecepatan tangan puncak (torso/dtk)', s => s.hand.peakSpeed, 1]
+  ];
+}
+function renderTable(P) {
+  const cur = P.an.summary, ref = P.ref && P.ref.summary;
+  let h = '<table><tr><th></th><th>Sekarang</th>' + (ref ? '<th>Acuan</th><th>Selisih</th>' : '') + '</tr>';
+  rowsOf(P).forEach(r => {
+    const c = r[1](cur), d = r[3] === undefined ? r[2] : r[2];
+    h += '<tr><td>' + r[0] + '</td><td>' + (isFinite(c) ? c.toFixed(d) : '-') + '</td>';
+    if (ref) { const x = r[1](ref); h += '<td>' + (isFinite(x) ? x.toFixed(d) : '-') + '</td><td>' + (isFinite(c) && isFinite(x) ? sg(c - x, d) : '-') + '</td>'; }
+    h += '</tr>';
+  });
+  h += '</table><div class="leg">Semua nilai adalah perubahan dari posisi awal (address). Rotasi dan sudut dalam derajat, jarak kepala dan tangan dalam panjang torso.</div>';
+  P.q('.tbl').innerHTML = h;
+}
+function saveRef(P) {
+  if (!P.an) return;
+  const a = P.an, step = Math.max(1, Math.floor(a.path.length / 120));
+  const path = []; for (let i = 0; i < a.path.length; i += step) path.push([+a.path[i].x.toFixed(3), +a.path[i].y.toFixed(3)]);
+  P.ref = { savedAt: new Date().toISOString(), summary: a.summary, path };
+  try { localStorage.setItem('golfRef_' + P.key, JSON.stringify(P.ref)); P.st('Acuan disimpan di browser ini.'); }
+  catch (e) { P.st('Acuan dipakai untuk sesi ini saja (penyimpanan browser tidak tersedia).'); }
+  renderTable(P); show(P, P.showing, true);
+}
+
+// ---------- gabungan dua sudut ----------
+function renderCombo() {
+  const f = S.panels.face, d = S.panels.dtl, c = $('combo');
+  if (!(f && d && f.an && d.an)) { c.classList.add('hide'); return; }
+  const A = f.an.summary, B = d.an.summary;
+  const row = (l, a, b, dg) => '<tr><td>' + l + '</td><td>' + (isFinite(a) ? a.toFixed(dg) : '-') + '</td><td>' + (isFinite(b) ? b.toFixed(dg) : '-') + '</td><td>' + (isFinite(a) && isFinite(b) ? ((a + b) / 2).toFixed(dg) : '-') + '</td><td>' + (isFinite(a) && isFinite(b) ? Math.abs(a - b).toFixed(dg) : '-') + '</td></tr>';
+  c.innerHTML = '<h2>Ringkasan dua sudut</h2><table><tr><th></th><th>Depan</th><th>Belakang</th><th>Rata-rata</th><th>Beda</th></tr>' +
+    row('Rasio tempo', A.tempo.ratio, B.tempo.ratio, 2) +
+    row('Putaran bahu di puncak (°)', A.rot.shTop, B.rot.shTop, 0) +
+    row('Putaran pinggul di puncak (°)', A.rot.hipTop, B.rot.hipTop, 0) +
+    row('Selisih bahu-pinggul di puncak (°)', A.rot.xfTop, B.rot.xfTop, 0) +
+    row('Tinggi tangan di puncak (× torso)', A.hand.topHeight, B.hand.topHeight, 2) +
+    '</table><div class="leg">Kalau kedua video adalah swing yang sama, kolom Beda yang kecil berarti pengukurannya konsisten. Kalau besar, anggap angka putaran kurang bisa dipercaya. Kalau berbeda swing, ini hanya gambaran rata-rata.</div>' +
+    '<div class="row" style="margin-top:8px"><button id="exp">Ekspor JSON</button></div>';
+  c.classList.remove('hide');
+  $('exp').onclick = () => {
+    const data = { exportedAt: new Date().toISOString(), slow: parseFloat($('slow').value) || 1, face: A, dtl: B };
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    a.download = 'golf-analisa.json'; a.click();
+  };
+}
+
+makePanel('face'); makePanel('dtl');
+</script>
+</body>
+</html>
