@@ -787,7 +787,7 @@ const S = {
   side: null, viewAng: null, mode: 'cam', mirror: false, running: false, paused: false,
   sm: { L: {}, R: {} }, sm3: { L: {}, R: {} }, trailPts: {}, series: [], torsoS: null, lastTs: 0,
   tracker: createRepTracker({ amp: 20 }), landmarker: null, stream: null, recorder: null, recChunks: [],
-  recStart: 0, recTimer: null, recMime: null
+  recStart: 0, recTimer: null, recMime: null, capTrack: null, wakeLock: null, wakeWanted: false
 };
 
 function setStatus(t) { $('status').textContent = t; }
@@ -863,6 +863,7 @@ async function start() {
     resetSet(); S.side = null; S.paused = false;
     S.running = true; $('go').textContent = 'Stop'; $('go').disabled = false;
     $('pause').disabled = S.mode !== 'file'; $('pause').textContent = 'Jeda';
+    lockScreen();
     setStatus('Berjalan. Mulai gerakan.');
     requestAnimationFrame(tick);
   } catch (e) {
@@ -874,6 +875,7 @@ function stopMedia() { if (S.stream) { S.stream.getTracks().forEach(t => t.stop(
 function stop() {
   S.running = false; stopMedia(); try { vid.pause(); } catch (e) {}
   if (S.recorder) stopRec();
+  else unlockScreen();
   $('go').textContent = 'Mulai'; $('pause').disabled = true; hint(''); $('hud').style.display = 'none';
 }
 
@@ -890,7 +892,10 @@ function tick() {
       frame(res, W, H, S.mode === 'file' ? vid.currentTime : ts / 1000);
     }
   }
-  requestAnimationFrame(tick);
+  if (S.capTrack && S.capTrack.readyState === 'live') {
+    try { S.capTrack.requestFrame(); } catch (e) {}
+  }
+  scheduleTick();
 }
 
 function smooth(store, key, p, a) {
@@ -1221,85 +1226,153 @@ function updateRecButton() {
   const elapsed = (performance.now() - S.recStart) / 1000;
   $('recbtn').textContent = 'Stop · ' + formatRecTime(elapsed);
 }
+async function lockScreen() {
+  if (!('wakeLock' in navigator)) return;
+  S.wakeWanted = true;
+  try {
+    const lock = await navigator.wakeLock.request('screen');
+    if (!S.wakeWanted) {
+      await lock.release();
+    } else {
+      S.wakeLock = lock;
+    }
+  } catch (e) {}
+}
+async function unlockScreen() {
+  S.wakeWanted = false;
+  if (!S.wakeLock) return;
+  try { await S.wakeLock.release(); } catch (e) {}
+  S.wakeLock = null;
+}
+function scheduleTick() {
+  if (!S.running) return;
+  if (document.hidden) setTimeout(tick, 66);
+  else requestAnimationFrame(tick);
+}
 function startRec() {
+  let startupTrack = null;
   try {
     if (!window.MediaRecorder) throw new Error('Browser ini tidak mendukung MediaRecorder.');
-    // Urutan codec: prioritaskan yang lebih stabil di Android
-    const types = [
-      'video/webm;codecs=vp8',
-      'video/webm;codecs=vp9',
-      'video/webm',
-      'video/mp4'
-    ];
+    const isAndroid = /android/i.test(navigator.userAgent);
+    const types = isAndroid
+      ? ['video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
+      : ['video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm', 'video/mp4'];
     const mime = types.find(t => MediaRecorder.isTypeSupported(t));
     if (!mime) throw new Error('Browser ini tidak mendukung format video yang tersedia.');
-    const cs = cv.captureStream(25);
-    S.recChunks = [];
+    if (typeof cv.captureStream !== 'function') throw new Error('Browser ini tidak mendukung perekaman canvas.');
+
+    const cs = cv.captureStream(30);
+    const captureTrack = cs.getVideoTracks()[0] || null;
+    startupTrack = captureTrack;
+    S.capTrack = captureTrack;
+    const chunks = [];
     S.recMime = mime;
-    // Bitrate lebih rendah agar stabil di mobile (sekitar 2 Mbps)
-    const opts = { mimeType: mime, videoBitsPerSecond: 2000000 };
+    const opts = { mimeType: mime, videoBitsPerSecond: 3000000 };
     try {
       S.recorder = new MediaRecorder(cs, opts);
     } catch (e) {
-      // Fallback tanpa bitrate jika browser menolak opsi
       S.recorder = new MediaRecorder(cs, { mimeType: mime });
     }
-    S.recorder.ondataavailable = e => {
-      if (e.data && e.data.size > 0) S.recChunks.push(e.data);
+    const recorder = S.recorder;
+    recorder.ondataavailable = e => {
+      if (e.data && e.data.size > 0) chunks.push(e.data);
     };
-    S.recorder.onerror = e => {
+    recorder.onerror = e => {
       setStatus('Rekaman terhenti: ' + (e.error && e.error.message ? e.error.message : 'kesalahan browser'));
       stopRec(true);
     };
-    S.recorder.onstop = () => {
+    recorder.onstop = () => {
+      if (S.recorder !== recorder) return;
       if (S.recTimer) { clearInterval(S.recTimer); S.recTimer = null; }
+      if (captureTrack) {
+        try { captureTrack.stop(); } catch (e) {}
+      }
+      S.capTrack = null;
       $('rec').style.display = 'none';
       $('recbtn').textContent = 'Rekam hasil';
       $('recbtn').classList.remove('on');
-      if (!S.recChunks.length) {
+      $('recbtn').disabled = false;
+      if (!chunks.length) {
         setStatus('Rekaman kosong. Coba lagi dan pastikan tab tetap aktif.');
         S.recorder = null;
+        if (!S.running) unlockScreen();
         return;
       }
-      const blob = new Blob(S.recChunks, { type: S.recMime || 'video/webm' });
+      const blob = new Blob(chunks, { type: S.recMime || 'video/webm' });
       const ext = (S.recMime && S.recMime.indexOf('mp4') > -1) ? 'mp4' : 'webm';
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'hasil-tracking-' + Date.now() + '.' + ext;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       const dur = ((performance.now() - S.recStart) / 1000).toFixed(1);
-      setStatus('Rekaman tersimpan (' + dur + ' detik, ' + (blob.size / 1024 / 1024).toFixed(1) + ' MB).');
+      const size = (blob.size / 1024 / 1024).toFixed(1);
+      const file = new File([blob], 'hasil-tracking-' + Date.now() + '.' + ext, { type: blob.type });
+
+      const download = () => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = file.name;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 5000);
+      };
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        const bar = document.createElement('div');
+        bar.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px';
+        const share = document.createElement('button');
+        share.textContent = 'Bagikan / simpan ke Galeri';
+        share.className = 'primary';
+        share.onclick = () => navigator.share({ files: [file], title: 'Hasil tracking FitCheck' }).catch(() => {});
+        const save = document.createElement('button');
+        save.textContent = 'Unduh file';
+        save.onclick = download;
+        bar.appendChild(share); bar.appendChild(save);
+        setStatus('Rekaman selesai: ' + dur + ' detik, ' + size + ' MB.');
+        $('status').appendChild(bar);
+      } else {
+        download();
+        setStatus('Rekaman tersimpan (' + dur + ' detik, ' + size + ' MB). File ada di folder Download.');
+      }
       S.recorder = null;
       S.recChunks = [];
+      if (!S.running) unlockScreen();
     };
-    // Timeslice 1 detik: lebih aman untuk durasi panjang di mobile
-    S.recorder.start(1000);
+    recorder.start(1000);
     S.recStart = performance.now();
     S.recTimer = setInterval(updateRecButton, 500);
+    lockScreen();
     $('rec').style.display = 'block';
     $('recbtn').textContent = 'Stop · 0:00';
     $('recbtn').classList.add('on');
     setStatus('Merekam... Pastikan layar tetap menyala dan tab tetap aktif.');
   } catch (e) {
+    if (startupTrack) {
+      try { startupTrack.stop(); } catch (ignore) {}
+    }
+    S.capTrack = null;
+    S.recorder = null;
+    if (S.recTimer) { clearInterval(S.recTimer); S.recTimer = null; }
+    $('rec').style.display = 'none';
+    $('recbtn').textContent = 'Rekam hasil';
+    $('recbtn').classList.remove('on');
+    $('recbtn').disabled = false;
     setStatus('Gagal memulai rekaman: ' + (e && e.message ? e.message : e));
   }
 }
 function stopRec(silent) {
   if (!S.recorder) return;
+  const recorder = S.recorder;
   try {
-    // Pastikan chunk terakhir diambil sebelum stop
-    if (S.recorder.state === 'recording') {
-      try { S.recorder.requestData(); } catch (e) {}
-      S.recorder.stop();
+    if (recorder.state === 'recording') {
+      $('recbtn').disabled = true;
+      $('recbtn').textContent = 'Memproses...';
+      try { recorder.requestData(); } catch (e) {}
+      setTimeout(() => {
+        try {
+          if (S.recorder === recorder && recorder.state !== 'inactive') recorder.stop();
+        } catch (e) {}
+      }, 300);
+    } else {
+      if (S.recTimer) { clearInterval(S.recTimer); S.recTimer = null; }
     }
   } catch (e) {
     if (!silent) setStatus('Gagal menghentikan rekaman: ' + e.message);
-    if (S.recTimer) { clearInterval(S.recTimer); S.recTimer = null; }
-    $('rec').style.display = 'none';
-    $('recbtn').textContent = 'Rekam hasil';
-    $('recbtn').classList.remove('on');
-    S.recorder = null;
   }
 }
 
@@ -1336,6 +1409,10 @@ $('exp').onclick = () => {
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
   a.download = 'tracking-' + S.preset + '.json'; a.click();
 };
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && (S.running || (S.recorder && S.recorder.state !== 'inactive'))) lockScreen();
+});
+
 buildUI();
 </script>
 </body>
