@@ -3,6 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#070b10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FitCheck">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <title>Tracker Gerakan Fitnes</title>
 <style>
 :root {
@@ -46,6 +52,32 @@ body {
 header {
   padding: 18px 16px 6px;
   text-align: center;
+}
+
+.page-links {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.page-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--tx);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.page-link:hover {
+  border-color: var(--acc);
 }
 
 h1 {
@@ -460,6 +492,10 @@ input[type=range]::-moz-range-thumb {
     Tracker Gerakan
     <span>dari depan, belakang, atau samping</span>
   </h1>
+  <nav class="page-links" aria-label="Halaman latihan">
+    <a class="page-link" href="./plank.html">Analisis plank samping</a>
+    <button class="page-link" id="installBtn" type="button" hidden>Pasang aplikasi</button>
+  </nav>
 </header>
 
 <main>
@@ -1414,6 +1450,29 @@ document.addEventListener('visibilitychange', () => {
 });
 
 buildUI();
+
+let deferredInstallPrompt = null;
+const installBtn = $('installBtn');
+const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+if (isIos && !window.navigator.standalone) installBtn.hidden = false;
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  installBtn.hidden = false;
+});
+installBtn.onclick = async () => {
+  if (deferredInstallPrompt) {
+    await deferredInstallPrompt.prompt();
+    deferredInstallPrompt = null;
+    installBtn.hidden = true;
+  } else if (isIos) {
+    setStatus('Untuk memasang di iPhone: ketuk Bagikan, lalu pilih Tambahkan ke Layar Utama.');
+  }
+};
+window.addEventListener('appinstalled', () => { installBtn.hidden = true; });
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').catch(error => console.error('Gagal mendaftarkan service worker:', error));
+}
 </script>
 </body>
 </html>

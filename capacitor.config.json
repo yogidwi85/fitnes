@@ -1,0 +1,6 @@
+{
+  "appId": "com.fitcheck.app",
+  "appName": "FitCheck",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
