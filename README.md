@@ -1,7 +1,8 @@
 # FitCheck
 
 FitCheck melacak gerakan latihan dari kamera atau video, menampilkan sudut tubuh,
-jejak titik, menghitung repetisi, dan mengekspor hasil. Preset **Plank samping**
+jejak titik, menghitung repetisi, dan mengekspor hasil. Halaman **Tracker swing
+golf** menganalisis video swing. Preset **Plank samping**
 menampilkan garis tubuh, posisi pinggul dan siku, ekstensi lutut, durasi posisi
 stabil, serta grafik penyimpangan pinggul. Metrik plank adalah perkiraan 2D untuk
 umpan balik, bukan penilaian medis.
@@ -13,8 +14,8 @@ jadi koneksi internet diperlukan. Pilih gerakan lalu tekan **Mulai**.
 
 Workflow **Deploy FitCheck PWA** menerbitkan aplikasi ke GitHub Pages setelah
 perubahan masuk ke `main`. Aktifkan GitHub Pages dengan sumber **GitHub Actions**
-di pengaturan repository. Halaman plank tersedia melalui tautan di bagian atas
-aplikasi.
+di pengaturan repository. Tautan ke halaman golf dan plank ada di bagian atas
+aplikasi. Keduanya memuat MediaPipe dari CDN, jadi perlu koneksi internet.
 
 ## Unduh APK Android
 

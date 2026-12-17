@@ -1,9 +1,10 @@
 'use strict';
 
-const CACHE_NAME = 'fitcheck-shell-v2';
+const CACHE_NAME = 'fitcheck-shell-v3';
 const APP_SHELL = [
   './',
   './index.html',
+  './golf-tracker.html',
   './plank.html',
   './manifest.webmanifest',
   './icons/icon-192.png',
