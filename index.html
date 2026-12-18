@@ -493,6 +493,7 @@ input[type=range]::-moz-range-thumb {
     <span>dari depan, belakang, atau samping</span>
   </h1>
   <nav class="page-links" aria-label="Halaman latihan">
+    <a class="page-link" href="./golf-tracker.html">Analisis swing golf</a>
     <a class="page-link" href="./plank.html">Analisis plank samping</a>
     <button class="page-link" id="installBtn" type="button" hidden>Pasang aplikasi</button>
   </nav>
@@ -1285,6 +1286,29 @@ function scheduleTick() {
   if (document.hidden) setTimeout(tick, 66);
   else requestAnimationFrame(tick);
 }
+async function saveVideoToAndroid(blob, fileName) {
+  if (!window.FitCheckAndroid) return false;
+  const uri = FitCheckAndroid.beginVideo(fileName, blob.type || 'video/webm');
+  if (!uri) return false;
+  try {
+    const chunkSize = 512 * 1024;
+    for (let offset = 0; offset < blob.size; offset += chunkSize) {
+      const chunk = blob.slice(offset, Math.min(blob.size, offset + chunkSize));
+      const base64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1]);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(chunk);
+      });
+      if (!FitCheckAndroid.appendVideo(uri, base64)) throw new Error('Tidak dapat menulis file video');
+    }
+    if (!FitCheckAndroid.finishVideo(uri)) throw new Error('Tidak dapat menyelesaikan penyimpanan video');
+    return true;
+  } catch (e) {
+    try { FitCheckAndroid.finishVideo(uri); } catch (_) {}
+    throw e;
+  }
+}
 function startRec() {
   let startupTrack = null;
   try {
@@ -1340,7 +1364,15 @@ function startRec() {
       const size = (blob.size / 1024 / 1024).toFixed(1);
       const file = new File([blob], 'hasil-tracking-' + Date.now() + '.' + ext, { type: blob.type });
 
-      const download = () => {
+      const download = async () => {
+        try {
+          if (await saveVideoToAndroid(blob, file.name)) {
+            setStatus('Rekaman tersimpan ke Galeri (Movies/FitCheck): ' + dur + ' detik, ' + size + ' MB.');
+            return;
+          }
+        } catch (e) {
+          setStatus('Gagal menyimpan ke Galeri: ' + (e && e.message ? e.message : e));
+        }
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
         a.download = file.name;
