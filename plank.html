@@ -626,6 +626,29 @@ function showRep(rep) {
 }
 
 // ---------- rekam video hasil ----------
+async function saveVideoToAndroid(blob, fileName) {
+  if (!window.FitCheckAndroid) return false;
+  const uri = FitCheckAndroid.beginVideo(fileName, blob.type || 'video/webm');
+  if (!uri) return false;
+  try {
+    const chunkSize = 512 * 1024;
+    for (let offset = 0; offset < blob.size; offset += chunkSize) {
+      const chunk = blob.slice(offset, Math.min(blob.size, offset + chunkSize));
+      const base64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1]);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(chunk);
+      });
+      if (!FitCheckAndroid.appendVideo(uri, base64)) throw new Error('Tidak dapat menulis file video');
+    }
+    if (!FitCheckAndroid.finishVideo(uri)) throw new Error('Tidak dapat menyelesaikan penyimpanan video');
+    return true;
+  } catch (e) {
+    try { FitCheckAndroid.finishVideo(uri); } catch (_) {}
+    throw e;
+  }
+}
 function startRec() {
   try {
     const types = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
@@ -635,12 +658,22 @@ function startRec() {
     S.recChunks = [];
     S.recorder = new MediaRecorder(cs, { mimeType: mime, videoBitsPerSecond: 4000000 });
     S.recorder.ondataavailable = e => { if (e.data && e.data.size) S.recChunks.push(e.data); };
-    S.recorder.onstop = () => {
+    S.recorder.onstop = async () => {
       const blob = new Blob(S.recChunks, { type: mime });
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-      a.download = 'hasil-tracking.' + (mime.indexOf('mp4') > -1 ? 'mp4' : 'webm'); a.click();
+      const fileName = 'hasil-tracking-' + Date.now() + '.' + (mime.indexOf('mp4') > -1 ? 'mp4' : 'webm');
+      let savedNative = false;
+      try { savedNative = await saveVideoToAndroid(blob, fileName); } catch (e) {}
+      if (!savedNative) {
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 5000);
+      }
       S.recorder = null; $('rec').style.display = 'none'; $('recbtn').textContent = 'Rekam hasil'; $('recbtn').classList.remove('on');
-      setStatus('Rekaman tersimpan sebagai file unduhan.');
+      setStatus(savedNative
+        ? 'Rekaman tersimpan ke Galeri (Movies/FitCheck).'
+        : 'Rekaman tersimpan sebagai file unduhan.');
     };
     S.recorder.start(500);
     $('rec').style.display = 'block'; $('recbtn').textContent = 'Stop rekam'; $('recbtn').classList.add('on');
