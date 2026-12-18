@@ -1066,8 +1066,13 @@ function frame(res, W, H, t) {
   for (const side of ['L', 'R']) for (const k of Object.keys(CHAIN[side])) {
     const i = CHAIN[side][k], p = lm[i];
     V[side][k] = p.visibility;
-    P2[side][k] = smooth(S.sm[side], k, { x: p.x * W, y: p.y * H, z: 0 }, 0.6);
-    if (wl) W3[side][k] = smooth(S.sm3[side], k, wl[i], 0.6);
+    if (p.visibility >= 0.25) {
+      P2[side][k] = smooth(S.sm[side], k, { x: p.x * W, y: p.y * H, z: 0 }, 0.6);
+      if (wl) W3[side][k] = smooth(S.sm3[side], k, wl[i], 0.6);
+    } else {
+      P2[side][k] = S.sm[side][k] || { x: p.x * W, y: p.y * H, z: 0 };
+      if (wl) W3[side][k] = S.sm3[side][k] || wl[i];
+    }
     M[side][k] = use3d ? W3[side][k] : P2[side][k];
   }
   // tampak (depan/belakang, serong, samping)
@@ -1100,9 +1105,27 @@ function frame(res, W, H, t) {
   act.forEach(side => {
     const P = P2[side];
     ctx.strokeStyle = '#a3e635'; ctx.lineWidth = lineW * 1.6;
-    ctx.beginPath(); ['wr', 'el', 'sh', 'hip', 'knee', 'ankle', 'toe'].forEach((k, i) => i ? ctx.lineTo(P[k].x, P[k].y) : ctx.moveTo(P[k].x, P[k].y)); ctx.stroke();
+    ctx.beginPath();
+    let lastVisible = false;
+    ['wr', 'el', 'sh', 'hip', 'knee', 'ankle', 'toe'].forEach(k => {
+      const i = CHAIN[side][k];
+      const visible = lm[i].visibility >= 0.25;
+      if (visible) {
+        if (!lastVisible) ctx.moveTo(P[k].x, P[k].y);
+        else ctx.lineTo(P[k].x, P[k].y);
+      } else {
+        ctx.stroke();
+        ctx.beginPath();
+      }
+      lastVisible = visible;
+    });
+    ctx.stroke();
     ctx.fillStyle = '#fff';
-    ['wr', 'el', 'sh', 'hip', 'knee', 'ankle'].forEach(k => { ctx.beginPath(); ctx.arc(P[k].x, P[k].y, lineW * 1.6, 0, 7); ctx.fill(); });
+    ['wr', 'el', 'sh', 'hip', 'knee', 'ankle'].forEach(k => {
+      const i = CHAIN[side][k];
+      if (lm[i].visibility < 0.25) return;
+      ctx.beginPath(); ctx.arc(P[k].x, P[k].y, lineW * 1.6, 0, 7); ctx.fill();
+    });
   });
 
   // jejak titik
