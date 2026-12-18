@@ -1401,7 +1401,8 @@ function startRec() {
       S.recChunks = [];
       if (!S.running) unlockScreen();
     };
-    recorder.start(1000);
+    if (isAndroid) recorder.start();
+    else recorder.start(1000);
     S.recStart = performance.now();
     S.recTimer = setInterval(updateRecButton, 500);
     lockScreen();
@@ -1430,6 +1431,10 @@ function stopRec(silent) {
     if (recorder.state === 'recording') {
       $('recbtn').disabled = true;
       $('recbtn').textContent = 'Memproses...';
+      if (/android/i.test(navigator.userAgent)) {
+        recorder.stop();
+        return;
+      }
       try { recorder.requestData(); } catch (e) {}
       setTimeout(() => {
         try {
